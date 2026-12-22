@@ -49,6 +49,7 @@ select pg_temp.ok((select array_agg(action order by at, patient_no) @> array['me
 select pg_temp.login(u, p) , pg_temp.ok((select count(*)=0 from public.patients), 'no patients visible to '||u||'/'||p)
   from (values ('stranger','demo'),('off','demo'),('t1','other-project')) v(u,p);
 select pg_temp.fails($$select public.create_patient('{"first_name":"A","last_name":"B"}')$$,'42501','outsider cannot create');
+select pg_temp.fails($$select public.log_drive_copy(gen_random_uuid(),1,'x')$$,'42501','outsider cannot log a Drive copy');
 select pg_temp.fails($$insert into storage.objects(bucket_id,name) values('patient-files','x')$$,'42501','outsider cannot upload');
 select set_config('request.jwt.claims','',true);
 select pg_temp.ok((select count(*)=0 from public.patients) and (select count(*)=0 from public.history), 'nothing visible without login');

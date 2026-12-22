@@ -16,6 +16,24 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 
     const x = await fetch(URL_ + u.pathname.slice(1), { method: 'POST', body: r.request().postData() });
     return r.fulfill({ status: x.status, headers: { ...cors, 'content-type': 'application/json' }, body: await x.text() });
   });
+  // Imitation Google Drive
+  const drive = new Map(); let driveUser = 'someone@else.local', uploads = 0;
+  await ctx.route('https://accounts.google.com/gsi/client', (r) => r.fulfill({ contentType: 'text/javascript',
+    body: "window.google={accounts:{oauth2:{initTokenClient:(o)=>({requestAccessToken:()=>setTimeout(()=>o.callback({access_token:'g'}))})}}}" }));
+  await ctx.route('https://www.googleapis.com/**', async (r) => {
+    const q = r.request(), u = new URL(q.url()), m = q.method();
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'location' };
+    const send = (o, extra) => r.fulfill({ status: 200, headers: { ...cors, ...extra, 'content-type': 'application/json' }, body: JSON.stringify(o) });
+    if (m === 'OPTIONS') return r.fulfill({ status: 200, headers: cors });
+    if (q.headers().authorization !== 'Bearer g') return r.fulfill({ status: 401, headers: cors, body: '{}' });
+    if (u.pathname.endsWith('/about')) return send({ user: { emailAddress: driveUser } });
+    if (m === 'GET') return send({ files: [...drive.values()] });
+    if (m === 'PUT') { drive.get(u.searchParams.get('up')).body = q.postDataBuffer(); uploads++; return send({ id: u.searchParams.get('up') }); }
+    const id = m === 'PATCH' ? u.pathname.split('/').pop() : 'd' + (drive.size + 1);
+    drive.set(id, { ...drive.get(id), ...q.postDataJSON(), id });
+    if (u.searchParams.get('addParents')) drive.get(id).parents = [u.searchParams.get('addParents')];
+    return send({ id }, u.pathname.startsWith('/upload') ? { location: 'https://www.googleapis.com/upload/x?up=' + id } : {});
+  });
   const page = await ctx.newPage();
   page.setDefaultTimeout(6000);
   const errors = [];
@@ -69,6 +87,16 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 
     await page.waitForFunction(() => document.querySelectorAll('main button[aria-label^=Preview]').length === 1 && !document.querySelector('dialog')); ok('delete asks first, then deletes');
     await shot('patient');
 
+    const google = async () => { await btn('Continue with Google').click(); };
+    await btn('Save to Google Drive').click(); await google(); await see(/Nothing was saved\. You chose someone@else\.local/);
+    assert.equal(drive.size, 0); await btn('Close').click(); ok('wrong Google account refused, nothing sent');
+    driveUser = 'clinic@test.local';
+    await btn('Save to Google Drive').click(); await google(); await see('Saved to Google Drive.'); await shot('drive'); await btn('Close').click();
+    const inDrive = (n) => [...drive.values()].find((f) => f.name === n);
+    assert.deepEqual(inDrive('Lab result - cbc.pdf').body, PDF);
+    assert.match(inDrive('Patient details.txt').body.toString(), /Address: Purok 4, Mabini Street/);
+    assert.equal(drive.get(inDrive('Lab result - cbc.pdf').parents[0]).appProperties.lgmc.split(':')[0], 'patient'); ok('one patient saved to Drive');
+
     await page.getByRole('link', { name: 'Compare and merge' }).click();
     await see('Choose the record to keep.'); assert.ok(await btn('Merge records').isDisabled());
     await page.getByLabel(new RegExp('Keep ' + kept)).check(); await see(new RegExp(kept + ' stays')); await shot('merge');
@@ -76,6 +104,12 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 
     await see('Records merged'); await main.getByText('cbc.pdf', { exact: true }).waitFor(); await main.getByText('Purok 4, Mabini Street').waitFor();
     await page.waitForFunction(() => document.querySelectorAll('aside a.row').length === 2); ok('merge moves files and leaves one record');
     await page.getByText('History', { exact: true }).click(); await see(new RegExp('Merged LP-\\d+ into ' + kept)); ok('history records the merge');
+    await see(/Copied to Google Drive \(clinic@test\.local\), 1 file/); ok('history records the Drive copy');
+    const before = uploads;
+    await btn('Back up all to Google Drive').click(); await google(); await see('Backup finished. 2 patients saved.'); await btn('Close').click();
+    assert.equal(uploads - before, 3); // the list and two detail sheets; the PDF is not sent twice
+    assert.match(inDrive('Patient list.csv').body.toString(), /"Dela Cruz","Juan"/);
+    assert.ok(drive.get(inDrive('Lab result - cbc.pdf').parents[0]).name.startsWith(kept)); ok('full backup skips saved files and follows merges');
 
     await page.getByRole('link', { name: 'Edit', exact: true }).click(); await page.getByLabel('Phone').fill('0918 000 2222');
     await btn('Save changes').click(); await main.getByText('0918 000 2222').waitFor(); ok('edit saved');

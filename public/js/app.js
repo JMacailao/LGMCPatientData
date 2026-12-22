@@ -1,4 +1,5 @@
 import * as api from './backend.js';
+import { driveOn, driveEmail, loadGoogle, askGoogle, openDrive } from './drive.js';
 import { h, fullName, patientNo, birth, when, size, tabs, toast, message, busy, dialog, confirmBox } from './ui.js';
 
 const root = document.getElementById('app');
@@ -10,6 +11,7 @@ let limit = PAGE;
 let view = 0;          // increases on each navigation so late answers are ignored
 let dirty = false;     // unsaved typing in a form
 let currentHash = location.hash;
+let lastActive = Date.now();
 
 const go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
 const debounce = (fn, ms = 300) => { let t; return () => { clearTimeout(t); t = setTimeout(fn, ms); }; };
@@ -72,7 +74,8 @@ function showShell(name) {
     h('div', { class: 'p-4' },
       h('label', { class: 'label', for: 'search' }, 'Find a patient'), search,
       h('p', { class: 'mt-1 text-sm text-soft' }, 'For a birth date, type it like 1990-05-31.'),
-      h('a', { class: 'btn btn-main mt-3 w-full', href: '#/new' }, 'New patient')),
+      h('a', { class: 'btn btn-main mt-3 w-full', href: '#/new' }, 'New patient'),
+      driveOn && h('button', { class: 'btn mt-2 w-full', type: 'button', onclick: () => driveBox(null) }, 'Back up all to Google Drive') || ''),
     list);
   shell = { list, main, side };
   root.replaceChildren(h('div', { class: 'flex min-h-dvh flex-col lg:h-dvh' },
@@ -268,8 +271,9 @@ async function patientPage(id, current) {
     h('div', { class: 'rounded-b-lg rounded-tr-lg bg-white p-5 sm:p-8' },
       h('div', { class: 'flex flex-wrap items-start justify-between gap-4' },
         h('h1', { class: 'min-w-0 break-words text-3xl font-bold' }, fullName(p)),
-        h('div', { class: 'flex gap-3' }, h('a', { class: 'btn', href: `#/edit/${id}` }, 'Edit'),
-          h('a', { class: 'btn', href: `#/merge/${id}` }, 'Merge'))),
+        h('div', { class: 'flex flex-wrap gap-3' }, h('a', { class: 'btn', href: `#/edit/${id}` }, 'Edit'),
+          h('a', { class: 'btn', href: `#/merge/${id}` }, 'Merge'),
+          driveOn && h('button', { class: 'btn', type: 'button', onclick: () => driveBox(p, refresh) }, 'Save to Google Drive') || '')),
       h('dl', { class: 'mt-5 grid gap-4 sm:grid-cols-3' }, detail('Birth date', p.birth_date && birth(p.birth_date)),
         detail('Sex', p.sex), detail('Phone', p.phone), h('div', { class: 'sm:col-span-3' }, detail('Address', p.address))),
       exact.length > 0 && h('section', { class: 'notice mt-6' },
@@ -289,6 +293,7 @@ function historyText(x) {
     case 'uploaded': return `Uploaded ${d.file} (${d.category})`;
     case 'deleted': return `Deleted ${d.file} (${d.category})`;
     case 'merged': return `Merged ${patientNo(d.from_no)} into ${old}`;
+    case 'copied to drive': return `Copied to Google Drive (${d.account}), ${d.files} ${d.files === 1 ? 'file' : 'files'}`;
     default: return x.action;
   }
 }
@@ -372,6 +377,89 @@ async function preview(f) {
   d.addEventListener('close', () => URL.revokeObjectURL(url));
 }
 
+/* ---------- Google Drive ---------- */
+
+const detailsText = (p) => new Blob([[
+  `Patient number: ${patientNo(p.patient_no)}`, `Last name: ${p.last_name}`, `First name: ${p.first_name}`,
+  `Middle name: ${p.middle_name}`, `Suffix: ${p.suffix}`, `Birth date: ${p.birth_date || ''}`, `Sex: ${p.sex}`,
+  `Phone: ${p.phone}`, `Address: ${p.address}`, `Saved: ${when(new Date())}`].join('\r\n')], { type: 'text/plain' });
+
+function patientsCsv(list) {
+  // A leading quote mark stops a spreadsheet from running typed text as a formula.
+  const cell = (v) => `"${String(v ?? '').replace(/^(?=[=+\-@\t\r])/, "'").replaceAll('"', '""')}"`;
+  const cols = ['last_name', 'first_name', 'middle_name', 'suffix', 'birth_date', 'sex', 'phone', 'address'];
+  const lines = [['patient_no', ...cols].map(cell), ...list.map((p) => [patientNo(p.patient_no), ...cols.map((c) => p[c])].map(cell))];
+  return new Blob(['\ufeff' + lines.map((l) => l.join(',')).join('\r\n')], { type: 'text/csv' });
+}
+
+async function copyPatient(drive, p, say, stopped) {
+  const files = await api.getFiles(p.id);
+  await api.logDriveCopy(p.id, files.length, driveEmail); // recorded first, so no copy goes unrecorded
+  const folder = await drive.folder('patient:' + p.id, `${patientNo(p.patient_no)} ${fullName(p)}`);
+  await drive.put('details:' + p.id, 'Patient details.txt', folder, detailsText(p));
+  for (const [i, f] of files.entries()) {
+    if (stopped()) return;
+    say(`${fullName(p)}: file ${i + 1} of ${files.length}`);
+    const key = 'file:' + f.id, name = `${f.category} - ${f.file_name}`;
+    if (drive.has(key)) await drive.keep(key, name, folder);
+    else await drive.put(key, name, folder, await api.fetchFile(f));
+  }
+}
+
+function driveBox(patient, after) {
+  let stop = false;
+  const err = h('p', { class: 'bad mt-4', role: 'alert', hidden: true });
+  const status = h('p', { class: 'mt-4', role: 'status' });
+  const start = h('button', { class: 'btn btn-main', type: 'button', disabled: true }, 'Continue with Google');
+  const close = h('button', { class: 'btn', type: 'button', autofocus: true, onclick: () => d.close() }, 'Cancel');
+  const title = patient ? 'Save to Google Drive' : 'Back up all to Google Drive';
+  const fail = (e) => { err.textContent = message(e); err.hidden = false; status.textContent = ''; };
+  const d = dialog(title, h('div', { class: 'p-6' },
+    h('h2', { class: 'text-xl font-bold' }, title),
+    h('p', { class: 'mt-2 break-words' }, patient ? `The details and files of ${fullName(patient)} will be copied to ${driveEmail}.`
+      : `The details and files of every patient will be copied to ${driveEmail}. Keep this page open until it finishes.`),
+    h('p', { class: 'mt-2 text-soft' }, 'Files already saved there are skipped. Deleting a file here does not delete its copy in Google Drive.'),
+    err, status, h('div', { class: 'mt-6 flex flex-wrap justify-end gap-3' }, close, start)));
+  d.addEventListener('close', () => { stop = true; });
+  loadGoogle().then(() => { start.disabled = false; }, fail);
+
+  start.addEventListener('click', async () => {
+    err.hidden = true;
+    const permission = askGoogle(); // before anything else, so the browser allows the window
+    start.disabled = true;
+    const say = (t) => { status.textContent = t; lastActive = Date.now(); };
+    try {
+      const token = await permission;
+      if (stop) return;
+      close.textContent = 'Stop';
+      say('Checking Google Drive…');
+      const drive = await openDrive(token);
+      const list = patient ? [await api.getPatient(patient.id)] : await api.allPatients();
+      const problems = [];
+      if (!patient && !stop) await drive.putRoot('list', 'Patient list.csv', patientsCsv(list));
+      for (const [i, p] of list.entries()) {
+        if (stop) return;
+        const lead = patient ? '' : `Patient ${i + 1} of ${list.length}. `;
+        say(lead + fullName(p));
+        try { await copyPatient(drive, p, (t) => say(lead + t), () => stop); } catch (e) {
+          if (patient || /Google|connection/i.test(message(e))) throw e;
+          problems.push(`${patientNo(p.patient_no)}: ${message(e)}`); // one bad record must not end the backup
+        }
+      }
+      if (stop) return;
+      if (problems.length) {
+        fail(new Error(`${list.length - problems.length} of ${list.length} patients saved. Not finished: ${problems.slice(0, 5).join(' ')}`));
+        start.disabled = false;
+      } else {
+        status.textContent = patient ? 'Saved to Google Drive.' : `Backup finished. ${list.length} ${list.length === 1 ? 'patient' : 'patients'} saved.`;
+        start.remove();
+      }
+      close.textContent = 'Close';
+    } catch (e) { if (!stop) { fail(e); start.disabled = false; close.textContent = 'Close'; } }
+    finally { if (shell) after?.().catch(() => {}); }
+  });
+}
+
 /* ---------- Merge ---------- */
 
 async function mergePage(a, b) {
@@ -450,9 +538,8 @@ if (!api.configured) {
   frame(h('h1', { class: 'text-2xl font-bold' }, 'Not connected yet'),
     h('p', { class: 'mt-3' }, 'Add your Supabase and Firebase details to js/config.js. The README lists each step.'));
 } else {
-  let last = Date.now();
-  for (const t of ['pointerdown', 'keydown', 'scroll']) window.addEventListener(t, () => { last = Date.now(); }, { capture: true, passive: true });
-  setInterval(() => { if (shell && Date.now() - last > api.idleMinutes * 60000) { dirty = false; api.logout(); } }, 15000);
+  for (const t of ['pointerdown', 'keydown', 'scroll']) window.addEventListener(t, () => { lastActive = Date.now(); }, { capture: true, passive: true });
+  setInterval(() => { if (shell && Date.now() - lastActive > api.idleMinutes * 60000) { dirty = false; api.logout(); } }, 15000);
   api.onUser((user) => {
     if (user) { enter(user); return; }
     // Clear everything so the next person on this computer sees no patient data.

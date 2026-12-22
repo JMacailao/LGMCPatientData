@@ -14,6 +14,10 @@ export default {
     appId: '',       // like 1:1234567890:web:abc123
   },
 
+  // GOOGLE DRIVE (optional): leave both empty to keep the option off. See the README.
+  googleClientId: '',  // ends with .apps.googleusercontent.com
+  driveEmail: '',      // the one Google account that may receive patient records
+
   // Staff are logged out after this many minutes without activity
   idleMinutes: 30,
 };

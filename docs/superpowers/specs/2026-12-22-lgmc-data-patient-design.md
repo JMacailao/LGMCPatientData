@@ -23,4 +23,5 @@
 - Staff are matched by user ID, not email: an email could be registered by someone else.
 - All writes go through database functions, so checks and history cannot be skipped.
 - Files are fetched with the login token; no shareable links are made.
+- Google Drive copy is optional, limited to one named clinic account, and recorded in patient history before sending.
 - Session ends when the tab closes or after 30 idle minutes, for shared computers.

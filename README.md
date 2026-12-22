@@ -22,6 +22,22 @@ do not include the stored files.
 
 To remove someone's access, use the last lines of `supabase/2-add-staff.sql`.
 
+## Google Drive option (off by default)
+
+Adds **Save to Google Drive** on each patient and **Back up all to Google Drive** under the search box.
+Records only go to the one Google account you name. Use a clinic account, not a personal one, turn on
+2-step verification for it, and do not share the folder publicly.
+
+1. In Supabase **SQL Editor**, run `supabase/3-google-drive.sql`.
+2. At console.cloud.google.com choose your Firebase project, then turn on **Google Drive API** under **APIs & Services > Library**.
+3. Open **Google Auth Platform**, fill in the app name and contact email, and publish the app (or add the clinic account as a test user).
+4. Under **Clients**, create a **Web application** client. In **Authorized JavaScript origins** put your website address,
+   like `https://my-project.web.app`.
+5. Put the client ID in `googleClientId` and the clinic account's email in `driveEmail` in `public/js/config.js`, then publish the site again.
+
+A backup runs only when someone presses the button and keeps the page open. Files deleted in LgmcDataPatient
+stay in Google Drive until someone deletes them there. No restore from Google Drive is built in.
+
 ## Change the code
 
 `npm install`, then `npm run build` after changing styles or libraries. The built files are committed, so `public/` can be published as it is.

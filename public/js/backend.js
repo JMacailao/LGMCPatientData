@@ -47,6 +47,17 @@ export const createPatient = (p, allow) => rpc('create_patient', { p, allow_dupl
 export const updatePatient = (id, p) => rpc('update_patient', { p_id: id, p });
 export const merge = (keep, remove) => rpc('merge_patients', { p_keep: keep, p_remove: remove });
 
+export const logDriveCopy = (id, files, account) =>
+  rpc('log_drive_copy', { p_id: id, p_files: files, p_account: account });
+export async function allPatients() {
+  const all = [];
+  for (;;) {
+    const rows = await run(db.from('patients').select('*').is('merged_into', null).order('patient_no').range(all.length, all.length + 499));
+    all.push(...rows);
+    if (rows.length < 500) return all;
+  }
+}
+
 export function checkFile(file) {
   const ext = file.name.split('.').pop().toLowerCase();
   if (!TYPES[ext]) return 'is not a PDF or picture';

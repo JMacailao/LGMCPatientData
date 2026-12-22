@@ -63,7 +63,7 @@ http.createServer(async (req, res) => {
     }
     if (p === '/js/config.js') {
       res.writeHead(200, { 'content-type': 'text/javascript' });
-      return res.end(`export default { supabaseUrl: location.origin, supabaseKey: 'local', firebase: { apiKey: 'local', authDomain: 'local', projectId: 'demo', appId: 'local' }, idleMinutes: 30 };`);
+      return res.end(`export default { supabaseUrl: location.origin, supabaseKey: 'local', firebase: { apiKey: 'local', authDomain: 'local', projectId: 'demo', appId: 'local' }, googleClientId: 'local', driveEmail: 'clinic@test.local', idleMinutes: 30 };`);
     }
     const file = join('public', normalize(p === '/' ? '/index.html' : p));
     res.writeHead(200, { 'content-type': mime[extname(file)] || 'application/octet-stream', 'content-security-policy': csp });
