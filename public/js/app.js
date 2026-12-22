@@ -643,7 +643,9 @@ async function enter(user, name) {
   } catch (e) { if (mine === session) frame(failBox(e, () => enter(user, name)), h('button', { class: 'btn mt-4', type: 'button', onclick: api.logout }, 'Log out')); }
 }
 
-if (!api.configured) {
+if (window.top !== window.self) {
+  root.textContent = 'Open LgmcDataPatient in its own browser tab.'; // not inside another website
+} else if (!api.configured) {
   frame(h('h1', { class: 'text-2xl font-bold' }, 'Not connected yet'),
     h('p', { class: 'mt-3' }, 'Add your Supabase and Firebase details to js/config.js. The README lists each step.'));
 } else {

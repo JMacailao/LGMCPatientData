@@ -15,7 +15,8 @@ Firebase handles login; Supabase holds the patient data and files.
 5. **Website settings:** fill in `public/js/config.js` with the Supabase URL, the Supabase *publishable* key and the Firebase config.
    Never put a secret or `service_role` key there.
 6. **Publish:** `npx firebase-tools login`, then `npx firebase-tools deploy --only hosting --project YOUR-FIREBASE-PROJECT-ID`.
-
+   Or use **GitHub Pages**: Settings > Pages > Deploy from a branch > `main` and `/ (root)`. The `index.html` at the top
+   of this repository opens the website in `public/`.
 7. **Become the admin:** right after publishing, open the website, choose **Create an account** and use your own email.
    The first person in becomes the admin, so do this before you share the address. Check that **Staff** appears at the top.
 

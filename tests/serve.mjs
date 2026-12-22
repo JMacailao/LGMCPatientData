@@ -79,6 +79,7 @@ http.createServer(async (req, res) => {
     }
     const file = join('public', normalize(p === '/' ? '/index.html' : p));
     res.writeHead(200, { 'content-type': mime[extname(file)] || 'application/octet-stream', 'content-security-policy': csp });
-    res.end(await readFile(file));
+    const data = await readFile(file);
+    res.end(file.endsWith('index.html') ? String(data).replace('connect-src', "connect-src 'self'") : data);
   } catch (e) { if (!res.headersSent) json(e.code === 'ENOENT' ? 404 : 500, { message: String(e) }); else res.end(); }
 }).listen(PORT, '127.0.0.1', () => console.log('http://127.0.0.1:' + PORT));
