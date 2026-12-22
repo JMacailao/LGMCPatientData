@@ -655,6 +655,7 @@ if (!api.configured) {
     session++; view++; listRun++; dirty = false; query = ''; limit = PAGE;
     document.querySelectorAll('dialog').forEach((d) => d.close());
     history.replaceState(null, '', '#/');
+    document.getElementById('toast').replaceChildren();
     showLogin();
   });
 }
