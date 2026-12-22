@@ -32,10 +32,21 @@ export async function login(email, password) {
   await sdk.setPersistence(auth, sdk.browserSessionPersistence);
   await sdk.signInWithEmailAndPassword(auth, email, password);
 }
+export const currentUid = () => auth.currentUser?.uid;
 export const logout = () => sdk.signOut(auth);
 export const resetPassword = (email) => sdk.sendPasswordResetEmail(auth, email);
 
-export const myName = () => rpc('my_name');
+export async function signUp(email, password) {
+  await sdk.setPersistence(auth, sdk.browserSessionPersistence);
+  const { user } = await sdk.createUserWithEmailAndPassword(auth, email, password);
+  await sdk.sendEmailVerification(user).catch(() => {}); // can be sent again from the waiting page
+}
+export const sendConfirmation = (user) => sdk.sendEmailVerification(user);
+export const refreshLogin = (user) => user.getIdToken(true); // picks up a newly confirmed email
+export const enterSystem = (name) => rpc('enter_system', { p_name: name || '' });
+export const listStaff = () => rpc('list_staff');
+export const setStaff = (uid, action) => rpc('set_staff', { p_uid: uid, p_action: action });
+
 export const search = (q, lim, off) => rpc('search_patients', { q, lim, off });
 export const findSimilar = (first, last, birth, exclude) =>
   rpc('find_similar', { p_first: first, p_last: last, p_birth: birth || null, p_exclude: exclude || null });

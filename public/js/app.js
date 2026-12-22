@@ -49,21 +49,69 @@ function showLogin() {
       }
       err.hidden = true; note.hidden = false;
       note.textContent = 'If that email has a login, a reset link is on its way.';
-    } }, 'Forgot password'));
+    } }, 'Forgot password'),
+    h('div', { class: 'mt-3 border-t border-line pt-5' }, h('button', { class: 'btn w-full', type: 'button', onclick: showSignUp }, 'Create an account')));
   email.focus();
 }
 
-const showNotApproved = (user) => frame(
-  h('h1', { class: 'text-2xl font-bold' }, 'Waiting for approval'),
-  h('p', { class: 'mt-3' }, 'Your login works, but it is not on the staff list. Give this user ID to the administrator:'),
-  h('p', { class: 'mt-3 select-all break-all rounded-md bg-desk p-3 font-bold' }, user.uid),
-  h('div', { class: 'mt-6 flex gap-3' },
-    h('button', { class: 'btn btn-main', type: 'button', onclick: () => enter(user) }, 'Check again'),
-    h('button', { class: 'btn', type: 'button', onclick: api.logout }, 'Log out')));
+let newName = ''; // typed on the sign-up page, used once the new login is ready
+function showSignUp() {
+  const err = h('p', { class: 'bad mt-4', role: 'alert', hidden: true });
+  const name = h('input', { class: 'field', id: 'name', autocomplete: 'name', maxlength: 100, required: true });
+  const email = h('input', { class: 'field', id: 'email', type: 'email', autocomplete: 'username', required: true });
+  const pass = h('input', { class: 'field', id: 'pass', type: 'password', autocomplete: 'new-password', minlength: 8, required: true, 'aria-describedby': 'passhint' });
+  const btn = h('button', { class: 'btn btn-main mt-6 w-full' }, 'Create account');
+  frame(h('h1', { class: 'text-3xl font-bold' }, 'Create a staff account'),
+    h('p', { class: 'mt-2' }, 'An administrator approves each new account before it can open patient records.'),
+    h('form', { class: 'mt-6', onsubmit: (ev) => {
+      ev.preventDefault(); err.hidden = true;
+      if (!name.value.trim()) { name.focus(); return; }
+      newName = name.value.trim();
+      busy(btn, 'Creating account…', () => api.signUp(email.value.trim(), pass.value))
+        .catch((e) => { newName = ''; err.textContent = message(e); err.hidden = false; });
+    } },
+      h('label', { class: 'label', for: 'name' }, 'Full name'), name,
+      h('label', { class: 'label mt-4', for: 'email' }, 'Email'), email,
+      h('label', { class: 'label mt-4', for: 'pass' }, 'Password'), pass,
+      h('p', { class: 'mt-1 text-sm text-soft', id: 'passhint' }, 'At least 8 characters.'), err, btn),
+    h('button', { class: 'mt-5 min-h-11 font-bold text-brand underline', type: 'button', onclick: showLogin }, 'Back to login'));
+  name.focus();
+}
+
+const logoutButton = () => h('button', { class: 'btn', type: 'button', onclick: api.logout }, 'Log out');
+
+function showAskName(user) {
+  const name = h('input', { class: 'field', id: 'name', autocomplete: 'name', maxlength: 100, required: true });
+  frame(h('h1', { class: 'text-2xl font-bold' }, 'What is your name?'),
+    h('p', { class: 'mt-3' }, 'It appears beside the records you add or change.'),
+    h('form', { class: 'mt-5', onsubmit: (e) => { e.preventDefault(); if (name.value.trim()) enter(user, name.value.trim()); } },
+      h('label', { class: 'label', for: 'name' }, 'Full name'), name,
+      h('div', { class: 'mt-6 flex gap-3' }, h('button', { class: 'btn btn-main' }, 'Continue'), logoutButton())));
+  name.focus();
+}
+
+function showWaiting(user, me) {
+  const note = h('p', { class: 'mt-4', role: 'status' });
+  const check = h('button', { class: 'btn btn-main', type: 'button', onclick: () => busy(check, 'Checking…', async () => {
+    try { await api.refreshLogin(user); await enter(user); } catch (e) { note.textContent = message(e); }
+  }) }, 'Check again');
+  const again = h('button', { class: 'min-h-11 font-bold text-brand underline', type: 'button', onclick: () => busy(again, 'Sending…', async () => {
+    try { await api.sendConfirmation(user); note.textContent = 'Confirmation link sent.'; } catch (e) { note.textContent = message(e); }
+  }) }, 'Send the link again');
+  frame(h('h1', { class: 'text-2xl font-bold' }, 'Waiting for approval'),
+    h('p', { class: 'mt-3 break-words' }, `${me.name}, an administrator needs to approve ${me.email} before you can open patient records.`),
+    !me.email_verified && h('div', { class: 'notice mt-4' },
+      h('p', {}, 'Confirm your email with the link we sent you, so the administrator knows it is yours.'), again),
+    note, h('div', { class: 'mt-6 flex gap-3' }, check, logoutButton()));
+}
+
+const showRemoved = (me) => frame(h('h1', { class: 'text-2xl font-bold' }, 'No access'),
+  h('p', { class: 'mt-3 break-words' }, `${me.email} does not have access to patient records. Contact an administrator if this is a mistake.`),
+  h('div', { class: 'mt-6' }, logoutButton()));
 
 /* ---------- Main layout ---------- */
 
-function showShell(name) {
+function showShell(me) {
   const list = h('div', { class: 'min-h-0 grow overflow-y-auto', 'aria-live': 'polite' });
   const main = h('main', { class: 'min-w-0 grow p-4 sm:p-8 lg:h-full lg:overflow-y-auto', tabindex: '-1' });
   const search = h('input', { class: 'field', type: 'search', id: 'search', value: query,
@@ -77,14 +125,16 @@ function showShell(name) {
       h('a', { class: 'btn btn-main mt-3 w-full', href: '#/new' }, 'New patient'),
       driveOn && h('button', { class: 'btn mt-2 w-full', type: 'button', onclick: () => driveBox(null) }, 'Back up all to Google Drive') || ''),
     list);
-  shell = { list, main, side };
+  const staffLink = me.role === 'admin' && h('a', { class: 'shrink-0 py-2 font-bold underline', href: '#/staff' }, 'Staff');
+  shell = { list, main, side, staffLink };
   root.replaceChildren(h('div', { class: 'flex min-h-dvh flex-col lg:h-dvh' },
     h('header', { class: 'flex items-center justify-between gap-4 bg-brand px-4 py-2 text-white' },
       h('a', { class: 'py-2 text-lg font-bold', href: '#/' }, 'LgmcDataPatient'),
-      h('div', { class: 'flex min-w-0 items-center gap-4' }, h('span', { class: 'truncate' }, name),
+      h('div', { class: 'flex min-w-0 items-center gap-4' }, staffLink, h('span', { class: 'truncate' }, me.name),
         h('button', { class: 'min-h-11 shrink-0 font-bold underline', type: 'button', onclick: api.logout }, 'Log out'))),
     h('div', { class: 'flex min-h-0 grow flex-col lg:flex-row' }, side, main)));
   loadList();
+  if (staffLink) api.listStaff().then(countWaiting, () => {});
   route();
 }
 
@@ -151,6 +201,7 @@ async function route() {
   };
   try {
     if (page === 'new') show(patientForm(null));
+    else if (page === 'staff') show(await staffPage());
     else if (page === 'p' && a) { show(h('p', {}, 'Loading…')); show(await patientPage(a, () => mine === view)); }
     else if (page === 'edit' && a) { const p = await active(a); if (p) show(patientForm(p)); }
     else if (page === 'merge' && a) { show(h('p', {}, 'Loading…')); show(await mergePage(a, b)); }
@@ -377,6 +428,57 @@ async function preview(f) {
   d.addEventListener('close', () => URL.revokeObjectURL(url));
 }
 
+/* ---------- Staff (admins only) ---------- */
+
+function countWaiting(people) {
+  const n = people.filter((s) => s.status === 'pending').length;
+  if (shell?.staffLink) shell.staffLink.textContent = n ? `Staff (${n} waiting)` : 'Staff';
+}
+
+async function staffPage() {
+  const box = h('div', { class: 'rounded-lg bg-white p-5 sm:p-8' });
+  const draw = (people) => {
+    countWaiting(people);
+    const act = (s, action, label, cls = '') => {
+      const b = h('button', { class: `btn ${cls}`, type: 'button', 'aria-label': `${label}: ${s.full_name}`, onclick: () => busy(b, 'Saving…', async () => {
+        await api.setStaff(s.uid, action); draw(await api.listStaff()); toast('Staff access updated');
+      }).catch((e) => toast(message(e))) }, label);
+      return b;
+    };
+    const ask = (s, action, label, title, text) => h('button', { class: 'btn', type: 'button', 'aria-label': `${label}: ${s.full_name}`,
+      onclick: () => confirmBox(title, text, label, async () => { await api.setStaff(s.uid, action); draw(await api.listStaff()); toast('Staff access updated'); }) }, label);
+    const mine = api.currentUid();
+    const group = (title, status, empty, buttons) => {
+      const rows = people.filter((s) => s.status === status);
+      if (!rows.length && !empty) return '';
+      return h('section', { class: 'mt-7' }, h('h2', { class: 'text-xl font-bold' }, title),
+        rows.length ? h('ul', { class: 'mt-3' }, rows.map((s) => h('li', { class: 'flex flex-wrap items-center gap-3 border-t border-line py-3' },
+          h('div', { class: 'min-w-52 grow basis-0' },
+            h('p', { class: 'break-words font-bold' }, s.full_name + (s.uid === mine ? ' (you)' : '')),
+            h('p', { class: 'break-all text-soft' }, s.email),
+            s.role === 'admin' && s.status === 'active' && h('p', { class: 'text-sm font-bold' }, 'Admin'),
+            s.status === 'pending' && !s.email_verified && h('p', { class: 'mt-1 inline-block rounded bg-warn px-2 text-sm font-bold' }, 'Email not confirmed yet'),
+            h('p', { class: 'text-sm text-soft' }, s.status === 'pending' ? `Asked on ${when(s.created_at)}`
+              : s.decided_at && (s.decided_by === 'First login' ? `First login, ${when(s.decided_at)}` : `Changed by ${s.decided_by} on ${when(s.decided_at)}`))),
+          s.uid !== mine && h('div', { class: 'flex flex-wrap gap-2' }, buttons(s))))) : h('p', { class: 'mt-2 text-soft' }, empty));
+    };
+    const remove = (s, label) => ask(s, 'remove', label, `${label}?`, `${s.full_name} (${s.email}) will not be able to open patient records. You can approve them again later.`);
+    box.replaceChildren(h('h1', { class: 'text-2xl font-bold' }, 'Staff'),
+      h('p', { class: 'mt-2' }, 'Approve only people you know. Approved staff can see every patient record.'),
+      group('Waiting for approval', 'pending', 'No one is waiting.', (s) => [
+        s.email_verified ? act(s, 'approve', 'Approve', 'btn-main')
+          : ask(s, 'approve', 'Approve', 'Approve without a confirmed email?', `${s.email} has not been confirmed, so this could be someone else using that address. Check with ${s.full_name} in person first.`),
+        remove(s, 'Decline')]),
+      group('Can open patient records', 'active', 'No one yet.', (s) => [
+        s.role === 'admin' ? act(s, 'make_staff', 'Make regular staff')
+          : ask(s, 'make_admin', 'Make admin', `Make ${s.full_name} an admin?`, 'Admins can approve and remove staff, including other admins.'),
+        remove(s, 'Remove access')]),
+      group('No access', 'removed', '', (s) => act(s, 'approve', 'Give access')));
+  };
+  draw(await api.listStaff());
+  return box;
+}
+
 /* ---------- Google Drive ---------- */
 
 const detailsText = (p) => new Blob([[
@@ -525,13 +627,20 @@ async function mergePicker(p) {
 /* ---------- Start ---------- */
 
 let session = 0;
-async function enter(user) {
+async function enter(user, name) {
   const mine = ++session;
   try {
-    const name = await api.myName();
+    const typed = name || newName;
+    const me = await api.enterSystem(typed);
     if (mine !== session) return;
-    if (name) showShell(name); else showNotApproved(user);
-  } catch (e) { if (mine === session) frame(failBox(e, () => enter(user)), h('button', { class: 'btn mt-4', type: 'button', onclick: api.logout }, 'Log out')); }
+    newName = '';
+    if (me.status === 'active') {
+      showShell(me);
+      if (typed && me.role === 'admin') toast('You are the administrator');
+    } else if (me.status === 'need_name') showAskName(user);
+    else if (me.status === 'pending') showWaiting(user, me);
+    else showRemoved(me);
+  } catch (e) { if (mine === session) frame(failBox(e, () => enter(user, name)), h('button', { class: 'btn mt-4', type: 'button', onclick: api.logout }, 'Log out')); }
 }
 
 if (!api.configured) {

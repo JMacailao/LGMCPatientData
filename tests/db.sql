@@ -14,7 +14,26 @@ create function pg_temp.fails(q text, want text, t text) returns void language p
       raise exception 'FAILED: % (got % %)', t, sqlstate, sqlerrm; end;
     raise exception 'FAILED: % (was allowed)', t; end $$;
 set local role anon;
+-- First login, approval and removal
+select pg_temp.login('off');
+select pg_temp.ok(public.enter_system('X')->>'status'='removed', 'removed person cannot become the first admin');
+select pg_temp.login('late');
+select pg_temp.ok(public.enter_system()->>'status'='need_name', 'name is asked for');
+select pg_temp.ok(public.enter_system('Late')->>'status'='pending', 'stranger cannot take admin when staff already exist');
+select pg_temp.fails($$select public.set_staff('late','approve')$$,'42501','pending person cannot approve themselves');
+select pg_temp.fails($$select * from public.list_staff()$$,'42501','pending person cannot list staff');
 select pg_temp.login('t1');
+select pg_temp.ok(public.enter_system()->>'role'='admin', 'existing staff member becomes admin');
+select public.set_staff('late','approve');
+select pg_temp.fails($$select public.set_staff('t1','remove')$$,'22023','admin cannot remove themselves');
+select pg_temp.fails($$select public.set_staff('off','make_admin')$$,'P0002','removed person cannot be made admin');
+select pg_temp.login('late');
+select pg_temp.ok(public.enter_system() @> '{"status":"active","role":"staff"}', 'approved person gets in as staff');
+select pg_temp.fails($$select public.set_staff('t1','remove')$$,'42501','regular staff cannot manage staff');
+select pg_temp.login('late','other-project');
+select pg_temp.fails($$select public.enter_system('X')$$,'42501','login from another Firebase project refused');
+select pg_temp.login('t1');
+select public.set_staff('late','remove');
 create temp table ids (k text primary key, id uuid);
 insert into ids values ('a', public.create_patient('{"first_name":"Zenaida","last_name":"Peñalosa","birth_date":"1980-02-03","phone":"0917 555 1234"}'));
 select pg_temp.ok((select count(*)=1 from public.search_patients('penalosa zen')), 'search ignores accents and word order');
@@ -47,7 +66,7 @@ select public.delete_file((select id from ids where k='f'));
 select pg_temp.ok((select array_agg(action order by at, patient_no) @> array['merged','deleted','uploaded','created'] from public.patient_history((select id from ids where k='a'))), 'history covers both records');
 -- Everyone who must be kept out
 select pg_temp.login(u, p) , pg_temp.ok((select count(*)=0 from public.patients), 'no patients visible to '||u||'/'||p)
-  from (values ('stranger','demo'),('off','demo'),('t1','other-project')) v(u,p);
+  from (values ('stranger','demo'),('off','demo'),('late','demo'),('t1','other-project')) v(u,p);
 select pg_temp.fails($$select public.create_patient('{"first_name":"A","last_name":"B"}')$$,'42501','outsider cannot create');
 select pg_temp.fails($$select public.log_drive_copy(gen_random_uuid(),1,'x')$$,'42501','outsider cannot log a Drive copy');
 select pg_temp.fails($$insert into storage.objects(bucket_id,name) values('patient-files','x')$$,'42501','outsider cannot upload');
