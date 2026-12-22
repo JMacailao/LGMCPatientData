@@ -1,0 +1,20 @@
+{
+  "name": "lgmc-data-patient",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "npm run build:css && npm run build:vendor",
+    "build:css": "tailwindcss -i src/input.css -o public/app.css --minify",
+    "build:vendor": "esbuild src/vendor.js --bundle --format=esm --minify --target=es2022 --outfile=public/vendor/sdk.js",
+    "start": "node tests/serve.mjs",
+    "test": "bash tests/run.sh"
+  },
+  "devDependencies": {
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@supabase/supabase-js": "^2.121.0",
+    "@tailwindcss/cli": "^4.3.5",
+    "esbuild": "^0.28.2",
+    "firebase": "^13.5.1",
+    "tailwindcss": "^4.3.5"
+  }
+}

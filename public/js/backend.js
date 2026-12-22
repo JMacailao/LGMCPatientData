@@ -1,0 +1,77 @@
+// Everything that talks to Firebase (login) or Supabase (data and files).
+import * as sdk from '../vendor/sdk.js';
+import config from './config.js';
+
+export const configured = Boolean(config.supabaseUrl && config.supabaseKey && config.firebase.apiKey);
+export const idleMinutes = config.idleMinutes;
+const BUCKET = 'patient-files';
+export const MAX_BYTES = 25 * 1024 * 1024;
+const TYPES = {
+  pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+  webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif',
+};
+export const ACCEPT = Object.keys(TYPES).map((e) => '.' + e).join(',') + ',image/*';
+
+let auth, db;
+if (configured) {
+  auth = sdk.getAuth(sdk.initializeApp(config.firebase));
+  db = sdk.createClient(config.supabaseUrl, config.supabaseKey, {
+    accessToken: async () => (await auth.currentUser?.getIdToken()) ?? null,
+  });
+}
+
+async function run(query) {
+  const { data, error } = await query;
+  if (error) throw error;
+  return data;
+}
+const rpc = (name, args) => run(db.rpc(name, args));
+
+export const onUser = (fn) => sdk.onAuthStateChanged(auth, fn);
+export async function login(email, password) {
+  await sdk.setPersistence(auth, sdk.browserSessionPersistence);
+  await sdk.signInWithEmailAndPassword(auth, email, password);
+}
+export const logout = () => sdk.signOut(auth);
+export const resetPassword = (email) => sdk.sendPasswordResetEmail(auth, email);
+
+export const myName = () => rpc('my_name');
+export const search = (q, lim, off) => rpc('search_patients', { q, lim, off });
+export const findSimilar = (first, last, birth, exclude) =>
+  rpc('find_similar', { p_first: first, p_last: last, p_birth: birth || null, p_exclude: exclude || null });
+export const getPatient = (id) => run(db.from('patients').select('*').eq('id', id).maybeSingle());
+export const getFiles = (id) =>
+  run(db.from('patient_files').select('*').eq('patient_id', id).order('uploaded_at', { ascending: false }));
+export const getHistory = (id) => rpc('patient_history', { p_id: id });
+export const createPatient = (p, allow) => rpc('create_patient', { p, allow_duplicate: allow });
+export const updatePatient = (id, p) => rpc('update_patient', { p_id: id, p });
+export const merge = (keep, remove) => rpc('merge_patients', { p_keep: keep, p_remove: remove });
+
+export function checkFile(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (!TYPES[ext]) return 'is not a PDF or picture';
+  if (!file.size) return 'is empty';
+  if (file.size > MAX_BYTES) return 'is larger than 25 MB';
+  return '';
+}
+export async function upload(patientId, file, category) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  const path = `${crypto.randomUUID()}.${ext}`;
+  const type = TYPES[ext];
+  await run(db.storage.from(BUCKET).upload(path, file.slice(0, file.size, type), { contentType: type }));
+  try {
+    await rpc('add_file', { p_patient: patientId, p_path: path, p_name: file.name.slice(-255),
+      p_mime: type, p_size: file.size, p_category: category });
+  } catch (e) {
+    await db.storage.from(BUCKET).remove([path]); // do not leave an unlisted file behind
+    throw e;
+  }
+}
+export async function fetchFile(f) {
+  const blob = await run(db.storage.from(BUCKET).download(f.storage_path));
+  return new Blob([blob], { type: f.mime_type });
+}
+export async function deleteFile(f) {
+  await run(db.storage.from(BUCKET).remove([f.storage_path]));
+  await rpc('delete_file', { p_id: f.id });
+}
