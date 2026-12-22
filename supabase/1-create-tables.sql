@@ -1,3 +1,6 @@
+-- STEP 1. Copy this whole file into Supabase > SQL Editor > New query, then press Run. Run it once only,
+-- in a new Supabase project. It creates the tables, the private file storage and the access rules.
+
 -- LgmcDataPatient schema. Every read is limited to approved staff by row security;
 -- every write goes through a function that checks staff and records history.
 create schema if not exists extensions;

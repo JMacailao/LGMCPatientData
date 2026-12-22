@@ -1,4 +1,5 @@
--- Run in Supabase > SQL Editor after the migration. Replace the values in capitals.
+-- STEP 2. Approve your staff.
+-- Run in Supabase > SQL Editor after 1-create-tables.sql. Replace the values in capitals.
 insert into private.app_config (firebase_project_id) values ('YOUR-FIREBASE-PROJECT-ID')
 on conflict (only_row) do update set firebase_project_id = excluded.firebase_project_id;
 
