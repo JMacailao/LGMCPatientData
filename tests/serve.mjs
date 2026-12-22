@@ -50,7 +50,8 @@ http.createServer(async (req, res) => {
     if (p.startsWith('/rest/v1/')) {
       const h = { ...req.headers }; delete h.host; delete h.connection; delete h['content-length'];
       const r = await fetch(REST + p.slice(8) + url.search, { method: req.method, headers: h, body: body.length ? body : undefined });
-      res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'application/json' });
+      res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'application/json',
+        ...(r.headers.get('content-range') && { 'content-range': r.headers.get('content-range') }) });
       return res.end(Buffer.from(await r.arrayBuffer()));
     }
     if (p.startsWith('/storage/v1/object/')) {

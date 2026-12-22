@@ -1,11 +1,11 @@
 import * as api from './backend.js';
 import { driveOn, driveEmail, loadGoogle, askGoogle, openDrive } from './drive.js';
-import { h, fullName, patientNo, birth, when, size, tabs, toast, message, busy, dialog, confirmBox } from './ui.js';
+import { h, fullName, patientNo, birth, when, size, icon, avatar, toast, message, busy, dialog, confirmBox } from './ui.js';
 
 const root = document.getElementById('app');
 const CATEGORIES = ['ID', 'Scan', 'Lab result', 'Other'];
 const PAGE = 50;
-let shell = null;      // { list, main, search } while logged in
+let shell = null;      // the parts of the page that change, while logged in
 let query = '';
 let limit = PAGE;
 let view = 0;          // increases on each navigation so late answers are ignored
@@ -23,10 +23,11 @@ const failBox = (e, retry) => h('div', { class: 'bad', role: 'alert' }, message(
 function frame(...kids) {
   shell = null;
   root.replaceChildren(h('main', { class: 'grid min-h-dvh place-items-center p-4' },
-    h('div', { class: 'w-full max-w-md' },
-      h('div', { class: 'flex h-9 w-52 items-center rounded-t-lg bg-brand px-5 font-bold text-white' }, 'LgmcDataPatient'),
-      h('div', { class: 'rounded-b-lg rounded-tr-lg bg-white p-7 sm:p-9' }, kids))));
+    h('div', { class: 'w-full max-w-sm' },
+      h('div', { class: 'mb-5 flex items-center justify-center gap-2.5 text-base font-semibold' }, logo(), 'LgmcDataPatient'),
+      h('div', { class: 'card p-6 sm:p-8' }, kids))));
 }
+const logo = () => h('img', { src: 'icon.svg', alt: '', class: 'size-7' });
 
 function showLogin() {
   const err = h('p', { class: 'bad mt-4', role: 'alert', hidden: true });
@@ -35,14 +36,14 @@ function showLogin() {
   const pass = h('input', { class: 'field', id: 'pass', type: 'password', autocomplete: 'current-password', required: true });
   const btn = h('button', { class: 'btn btn-main mt-6 w-full' }, 'Log in');
   const fail = (t) => { err.textContent = t; err.hidden = false; note.hidden = true; };
-  frame(h('h1', { class: 'text-3xl font-bold' }, 'Staff login'),
+  frame(h('h1', { class: 'text-2xl font-semibold tracking-tight' }, 'Staff login'),
     h('form', { class: 'mt-6', onsubmit: (ev) => {
       ev.preventDefault(); err.hidden = true;
       busy(btn, 'Logging in…', () => api.login(email.value.trim(), pass.value)).catch((e) => fail(message(e)));
     } },
       h('label', { class: 'label', for: 'email' }, 'Email'), email,
       h('label', { class: 'label mt-4', for: 'pass' }, 'Password'), pass, err, note, btn),
-    h('button', { class: 'mt-5 min-h-11 font-bold text-brand underline', type: 'button', onclick: async () => {
+    h('button', { class: 'mt-5 min-h-10 font-medium text-link underline', type: 'button', onclick: async () => {
       if (!email.value.trim()) { fail('Enter your email first, then choose this again.'); email.focus(); return; }
       try { await api.resetPassword(email.value.trim()); } catch (e) {
         if (!/user-not-found/.test(e.code)) return fail(message(e));
@@ -61,7 +62,7 @@ function showSignUp() {
   const email = h('input', { class: 'field', id: 'email', type: 'email', autocomplete: 'username', required: true });
   const pass = h('input', { class: 'field', id: 'pass', type: 'password', autocomplete: 'new-password', minlength: 8, required: true, 'aria-describedby': 'passhint' });
   const btn = h('button', { class: 'btn btn-main mt-6 w-full' }, 'Create account');
-  frame(h('h1', { class: 'text-3xl font-bold' }, 'Create a staff account'),
+  frame(h('h1', { class: 'text-2xl font-semibold tracking-tight' }, 'Create a staff account'),
     h('p', { class: 'mt-2' }, 'An administrator approves each new account before it can open patient records.'),
     h('form', { class: 'mt-6', onsubmit: (ev) => {
       ev.preventDefault(); err.hidden = true;
@@ -73,8 +74,8 @@ function showSignUp() {
       h('label', { class: 'label', for: 'name' }, 'Full name'), name,
       h('label', { class: 'label mt-4', for: 'email' }, 'Email'), email,
       h('label', { class: 'label mt-4', for: 'pass' }, 'Password'), pass,
-      h('p', { class: 'mt-1 text-sm text-soft', id: 'passhint' }, 'At least 8 characters.'), err, btn),
-    h('button', { class: 'mt-5 min-h-11 font-bold text-brand underline', type: 'button', onclick: showLogin }, 'Back to login'));
+      h('p', { class: 'mt-1 text-soft', id: 'passhint' }, 'At least 8 characters.'), err, btn),
+    h('button', { class: 'mt-5 min-h-10 font-medium text-link underline', type: 'button', onclick: showLogin }, 'Back to login'));
   name.focus();
 }
 
@@ -82,7 +83,7 @@ const logoutButton = () => h('button', { class: 'btn', type: 'button', onclick: 
 
 function showAskName(user) {
   const name = h('input', { class: 'field', id: 'name', autocomplete: 'name', maxlength: 100, required: true });
-  frame(h('h1', { class: 'text-2xl font-bold' }, 'What is your name?'),
+  frame(h('h1', { class: 'text-xl font-semibold tracking-tight' }, 'What is your name?'),
     h('p', { class: 'mt-3' }, 'It appears beside the records you add or change.'),
     h('form', { class: 'mt-5', onsubmit: (e) => { e.preventDefault(); if (name.value.trim()) enter(user, name.value.trim()); } },
       h('label', { class: 'label', for: 'name' }, 'Full name'), name,
@@ -95,82 +96,168 @@ function showWaiting(user, me) {
   const check = h('button', { class: 'btn btn-main', type: 'button', onclick: () => busy(check, 'Checking…', async () => {
     try { await api.refreshLogin(user); await enter(user); } catch (e) { note.textContent = message(e); }
   }) }, 'Check again');
-  const again = h('button', { class: 'min-h-11 font-bold text-brand underline', type: 'button', onclick: () => busy(again, 'Sending…', async () => {
+  const again = h('button', { class: 'min-h-10 font-medium text-link underline', type: 'button', onclick: () => busy(again, 'Sending…', async () => {
     try { await api.sendConfirmation(user); note.textContent = 'Confirmation link sent.'; } catch (e) { note.textContent = message(e); }
   }) }, 'Send the link again');
-  frame(h('h1', { class: 'text-2xl font-bold' }, 'Waiting for approval'),
+  frame(h('h1', { class: 'text-xl font-semibold tracking-tight' }, 'Waiting for approval'),
     h('p', { class: 'mt-3 break-words' }, `${me.name}, an administrator needs to approve ${me.email} before you can open patient records.`),
     !me.email_verified && h('div', { class: 'notice mt-4' },
       h('p', {}, 'Confirm your email with the link we sent you, so the administrator knows it is yours.'), again),
     note, h('div', { class: 'mt-6 flex gap-3' }, check, logoutButton()));
 }
 
-const showRemoved = (me) => frame(h('h1', { class: 'text-2xl font-bold' }, 'No access'),
+const showRemoved = (me) => frame(h('h1', { class: 'text-xl font-semibold tracking-tight' }, 'No access'),
   h('p', { class: 'mt-3 break-words' }, `${me.email} does not have access to patient records. Contact an administrator if this is a mistake.`),
   h('div', { class: 'mt-6' }, logoutButton()));
 
 /* ---------- Main layout ---------- */
 
 function showShell(me) {
-  const list = h('div', { class: 'min-h-0 grow overflow-y-auto', 'aria-live': 'polite' });
-  const main = h('main', { class: 'min-w-0 grow p-4 sm:p-8 lg:h-full lg:overflow-y-auto', tabindex: '-1' });
-  const search = h('input', { class: 'field', type: 'search', id: 'search', value: query,
-    placeholder: 'Name, number or phone', autocomplete: 'off' });
-  const later = debounce(() => { query = search.value.trim(); limit = PAGE; loadList(); });
-  search.addEventListener('input', later);
-  const side = h('aside', { class: 'flex w-full shrink-0 flex-col bg-white lg:h-full lg:w-96', 'aria-label': 'Patients' },
-    h('div', { class: 'p-4' },
-      h('label', { class: 'label', for: 'search' }, 'Find a patient'), search,
-      h('p', { class: 'mt-1 text-sm text-soft' }, 'For a birth date, type it like 1990-05-31.'),
-      h('a', { class: 'btn btn-main mt-3 w-full', href: '#/new' }, 'New patient'),
-      driveOn && h('button', { class: 'btn mt-2 w-full', type: 'button', onclick: () => driveBox(null) }, 'Back up all to Google Drive') || ''),
-    list);
-  const staffLink = me.role === 'admin' && h('a', { class: 'shrink-0 py-2 font-bold underline', href: '#/staff' }, 'Staff');
-  shell = { list, main, side, staffLink };
-  root.replaceChildren(h('div', { class: 'flex min-h-dvh flex-col lg:h-dvh' },
-    h('header', { class: 'flex items-center justify-between gap-4 bg-brand px-4 py-2 text-white' },
-      h('a', { class: 'py-2 text-lg font-bold', href: '#/' }, 'LgmcDataPatient'),
-      h('div', { class: 'flex min-w-0 items-center gap-4' }, staffLink, h('span', { class: 'truncate' }, me.name),
-        h('button', { class: 'min-h-11 shrink-0 font-bold underline', type: 'button', onclick: api.logout }, 'Log out'))),
-    h('div', { class: 'flex min-h-0 grow flex-col lg:flex-row' }, side, main)));
-  loadList();
-  if (staffLink) api.listStaff().then(countWaiting, () => {});
+  const nav = {};
+  const item = (key, href, ic, label) => {
+    const badge = h('span', { class: 'ml-auto rounded-full bg-ink px-2 text-xs font-medium text-white', hidden: true });
+    nav[key] = h('a', { class: 'nav', href, onclick: () => menu(false) }, icon(ic), label, badge);
+    nav[key].badge = badge;
+    return h('li', {}, nav[key]);
+  };
+  const title = h('p', { class: 'truncate font-medium' });
+  const main = h('main', { class: 'min-h-0 grow overflow-y-auto p-4 sm:p-6', tabindex: '-1' });
+  const shade = h('div', { class: 'fixed inset-0 z-30 bg-black/40 lg:hidden', hidden: true, onclick: () => menu(false) });
+  const opener = h('button', { class: 'btn min-h-9 px-2 lg:hidden', type: 'button', 'aria-label': 'Menu', 'aria-expanded': 'false',
+    onclick: () => menu(true) }, icon('menu', 'size-5'));
+  const side = h('aside', { class: 'z-40 flex w-60 shrink-0 flex-col border-r border-line bg-desk max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:hidden', 'aria-label': 'Main menu' },
+    h('a', { class: 'flex h-12 items-center gap-2.5 px-4 font-semibold', href: '#/', onclick: () => menu(false) }, logo(), 'LgmcDataPatient'),
+    h('div', { class: 'px-2 pt-1' }, h('button', { class: 'flex min-h-9 w-full items-center gap-3 rounded-md border border-line bg-white px-2 text-soft hover:bg-hover',
+      type: 'button', onclick: findPatient }, icon('search'), 'Find a patient', h('kbd', { class: 'key ml-auto', 'aria-hidden': 'true' }, 'F'))),
+    h('nav', { class: 'grow overflow-y-auto px-2 py-3', 'aria-label': 'Pages' }, h('ul', { class: 'space-y-0.5' },
+      item('home', '#/', 'people', 'Patients'), item('new', '#/new', 'add', 'New patient'),
+      me.role === 'admin' && item('staff', '#/staff', 'shield', 'Staff'),
+      driveOn && h('li', { class: 'mt-3 border-t border-line pt-3' }, h('button', { class: 'nav', type: 'button',
+        onclick: () => { menu(false); driveBox(null); } }, icon('cloud'), 'Back up all to Google Drive')))),
+    h('div', { class: 'flex items-center gap-2.5 border-t border-line p-3' }, avatar(me.name, 'size-8 text-xs'),
+      h('div', { class: 'min-w-0 grow' }, h('p', { class: 'truncate font-medium' }, me.name),
+        h('p', { class: 'text-xs text-soft' }, me.role === 'admin' ? 'Admin' : 'Staff')),
+      h('button', { class: 'btn min-h-9 px-2.5', type: 'button', onclick: api.logout, 'aria-label': 'Log out', title: 'Log out' }, icon('out'))));
+  function menu(open) {
+    const was = !shade.hidden;
+    side.classList.toggle('max-lg:hidden', !open);
+    shade.hidden = !open;
+    opener.setAttribute('aria-expanded', String(open));
+    if (open) side.querySelector('a').focus(); else if (was) opener.focus();
+  }
+  shell = { main, nav, title, menu, admin: me.role === 'admin' };
+  root.replaceChildren(h('div', { class: 'flex h-dvh' }, side, shade,
+    h('div', { class: 'flex min-w-0 grow flex-col' },
+      h('header', { class: 'grid h-12 shrink-0 grid-cols-[3rem_1fr_3rem] items-center border-b border-line px-4 text-center' },
+        h('div', { class: 'text-left' }, opener), title, h('span', {})), main)));
+  if (shell.admin) api.listStaff().then(countWaiting, () => {});
   route();
 }
 
+function findPatient() {
+  shell.menu(false);
+  if (!shell.search?.isConnected) go('#/');
+  setTimeout(() => shell?.search?.focus(), 0);
+}
+// F or / jumps to the search box, unless someone is typing.
+window.addEventListener('keydown', (e) => {
+  if (!shell) return;
+  if (e.key === 'Escape') { shell.menu(false); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, select, textarea, dialog') || document.querySelector('dialog')) return;
+  if (e.key === '/' || e.key.toLowerCase() === 'f') { e.preventDefault(); findPatient(); }
+});
+
 const patientRow = (p, extra) => [
-  tabs(p.patient_no),
+  avatar(fullName(p)),
   h('span', { class: 'min-w-0 grow' },
-    h('span', { class: 'block break-words font-bold' }, fullName(p)),
-    h('span', { class: 'block text-sm text-soft' }, `${patientNo(p.patient_no)}, ${birth(p.birth_date)}`), extra)];
+    h('span', { class: 'block break-words font-medium' }, fullName(p)),
+    h('span', { class: 'block text-soft' }, `${patientNo(p.patient_no)}, ${birth(p.birth_date)}`), extra)];
+
+/* ---------- Patients page ---------- */
+
+let layout = localStorage.getItem('layout') === 'list' ? 'list' : 'grid'; // a screen preference, no patient data
+function homePage() {
+  const search = h('input', { class: 'field pl-9 pr-10', type: 'search', id: 'search', value: query, 'aria-label': 'Search patients',
+    placeholder: 'Search name, number, phone or birth date like 1990-05-31', autocomplete: 'off' });
+  search.addEventListener('input', debounce(() => { query = search.value.trim(); limit = PAGE; loadList(); }));
+  const pick = (name, label) => h('button', { class: 'grid size-8 place-items-center rounded aria-pressed:bg-hover', type: 'button', 'aria-label': label,
+    'aria-pressed': String(layout === name), onclick: (e) => {
+      layout = name; localStorage.setItem('layout', name);
+      for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+      loadList();
+    } }, icon(name));
+  shell.search = search;
+  shell.list = h('div', { 'aria-live': 'polite' }, h('p', { class: 'text-soft' }, 'Loading…'));
+  shell.numbers = h('div', { class: 'card overflow-hidden p-1.5' }, h('p', { class: 'p-2 text-soft' }, 'Loading…'));
+  shell.recent = h('div', { class: 'card overflow-hidden' }, h('p', { class: 'p-4 text-soft' }, 'Loading…'));
+  shell.alerts = h('div', { class: 'card p-6 text-center text-soft' }, 'Loading…');
+  const heading = (t) => h('h2', { class: 'mb-3 px-1 font-medium' }, t);
+  return h('div', {},
+    h('div', { class: 'flex flex-wrap items-center gap-2 sm:flex-nowrap' },
+      h('div', { class: 'relative w-full' }, h('span', { class: 'pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-soft' }, icon('search')), search,
+        h('kbd', { class: 'key pointer-events-none absolute right-3 top-2.5 max-sm:hidden', 'aria-hidden': 'true' }, '/')),
+      h('div', { class: 'flex shrink-0 gap-0.5 rounded-md border border-line bg-white p-[3px]', role: 'group', 'aria-label': 'Layout' }, pick('grid', 'Show as cards'), pick('list', 'Show as list')),
+      h('a', { class: 'btn btn-main shrink-0 max-sm:grow', href: '#/new' }, icon('add'), 'New patient')),
+    h('div', { class: 'mt-6 grid items-start gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]' },
+      h('section', { class: 'xl:order-2' }, heading('Patients'), shell.list),
+      h('div', { class: 'grid gap-6 md:max-xl:grid-cols-2' },
+        h('section', { class: 'min-w-0' }, heading('Overview'), shell.numbers),
+        shell.admin && h('section', { class: 'min-w-0' }, heading('Alerts'), shell.alerts),
+        h('section', { class: 'min-w-0' }, heading('Recent activity'), shell.recent))));
+}
+
+async function loadOverview() {
+  const { numbers, recent, alerts, admin } = shell;
+  if (admin) api.listStaff().then((people) => {
+    const n = countWaiting(people);
+    alerts.replaceChildren(h('span', { class: 'mx-auto mb-3 grid size-9 place-items-center rounded-lg border border-line text-ink' }, icon('bell')),
+      h('p', {}, n ? `${n} ${n === 1 ? 'person is' : 'people are'} waiting for your approval.` : 'No one is waiting for approval.'),
+      n ? h('a', { class: 'btn btn-main mt-4', href: '#/staff' }, 'Review staff') : '');
+  }, (e) => alerts.replaceChildren(failBox(e)));
+  try {
+    const o = await api.overview();
+    const line = (ic, label, n) => h('li', { class: 'flex items-center gap-2.5 rounded-md px-2 py-1.5 odd:bg-desk' }, h('span', { class: 'text-soft' }, icon(ic)),
+      label, h('span', { class: 'ml-auto font-medium tabular-nums' }, n.toLocaleString('en-US')));
+    numbers.replaceChildren(h('ul', {}, line('people', 'Patients', o.patients), line('file', 'Files', o.files),
+      line('add', 'New patients, last 30 days', o.newPatients), line('calendar', 'New files, last 30 days', o.newFiles)));
+    recent.replaceChildren(o.recent.length ? h('ul', { class: 'divide-y divide-line' }, o.recent.map((x) => h('li', {},
+      h('a', { class: 'block px-4 py-3 hover:bg-desk', href: `#/p/${x.patient_id}` },
+        h('span', { class: 'block truncate font-medium' }, fullName(x.patients)),
+        h('span', { class: 'block break-words' }, historyText({ ...x, patient_no: x.patients.patient_no })),
+        h('span', { class: 'block text-xs text-soft' }, `${x.staff_name}, ${when(x.at)}`))))) : h('p', { class: 'p-4 text-soft' }, 'Nothing yet.'));
+  } catch (e) { numbers.replaceChildren(failBox(e, () => shell && loadOverview())); recent.replaceChildren(h('p', { class: 'p-4 text-soft' }, 'Not available.')); }
+}
+
+const fileCount = (n) => `${n} ${n === 1 ? 'file' : 'files'}`;
+const patientCard = (p) => h('li', {}, h('a', { class: 'row card flex h-full flex-col p-4 hover:border-[#a8a8a8]', href: `#/p/${p.id}` },
+  h('span', { class: 'flex items-center gap-3' }, avatar(fullName(p)), h('span', { class: 'min-w-0' },
+    h('span', { class: 'block break-words font-medium' }, fullName(p)), h('span', { class: 'block text-soft' }, patientNo(p.patient_no)))),
+  h('span', { class: 'mt-4 flex items-center gap-2' }, icon('calendar', 'size-4 text-soft'), birth(p.birth_date)),
+  h('span', { class: 'mt-1 flex items-center gap-2 text-soft' }, icon('file'), fileCount(p.file_count))));
+const patientLine = (p) => h('li', {}, h('a', { class: 'row flex items-center gap-3 px-4 py-3 hover:bg-desk', href: `#/p/${p.id}` },
+  patientRow(p), h('span', { class: 'shrink-0 text-soft' }, fileCount(p.file_count))));
 
 let listRun = 0;
 async function loadList() {
-  if (!shell) return;
-  const { list } = shell, mine = ++listRun;
+  const list = shell?.list;
+  if (!list?.isConnected) return;
+  const mine = ++listRun;
   try {
     const rows = await api.search(query, limit + 1, 0);
     if (mine !== listRun) return;
-    const more = rows.length > limit && limit < 199;
+    const more = rows.length > limit && limit < 199, shown = rows.slice(0, limit);
     if (!rows.length) {
-      list.replaceChildren(h('p', { class: 'px-4 py-6' }, query
+      list.replaceChildren(h('p', { class: 'card p-8 text-center text-soft' }, query
         ? `No patient matches “${query}”. Check the spelling or add a new patient.`
         : 'No patients yet. Choose New patient to add the first one.'));
       return;
     }
-    list.replaceChildren(h('ul', {}, rows.slice(0, limit).map((p) => h('li', {},
-      h('a', { class: 'row flex items-start gap-3 border-t border-line px-4 py-3 hover:bg-desk aria-[current=page]:bg-desk',
-        href: `#/p/${p.id}` }, patientRow(p), h('span', { class: 'shrink-0 text-sm text-soft' },
-        `${p.file_count} ${p.file_count === 1 ? 'file' : 'files'}`))))),
-    more && h('button', { class: 'btn m-4', type: 'button', onclick: () => { limit = Math.min(limit + PAGE, 199); loadList(); } }, 'Show more') || '',
-    rows.length > limit && !more ? h('p', { class: 'p-4 text-sm' }, 'Showing the first 199. Search to narrow the list.') : '');
-    markCurrent();
-  } catch (e) { if (mine === listRun) list.replaceChildren(h('div', { class: 'p-4' }, failBox(e, loadList))); }
-}
-function markCurrent() {
-  shell?.list.querySelectorAll('a.row').forEach((a) => {
-    if (a.getAttribute('href') === location.hash) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
-  });
+    list.replaceChildren(layout === 'grid'
+      ? h('ul', { class: 'grid gap-4 sm:grid-cols-2 2xl:grid-cols-3' }, shown.map(patientCard))
+      : h('ul', { class: 'card divide-y divide-line overflow-hidden' }, shown.map(patientLine)),
+    more ? h('button', { class: 'btn mt-4', type: 'button', onclick: () => { limit = Math.min(limit + PAGE, 199); loadList(); } }, 'Show more') : '',
+    rows.length > limit && !more ? h('p', { class: 'mt-4 text-soft' }, 'Showing the first 199. Search to narrow the list.') : '');
+  } catch (e) { if (mine === listRun) list.replaceChildren(failBox(e, loadList)); }
 }
 
 window.addEventListener('hashchange', () => {
@@ -190,14 +277,15 @@ async function route() {
   const mine = ++view;
   document.querySelectorAll('dialog').forEach((d) => d.close());
   const [, page, a, b] = location.hash.split('/');
-  // Phones show either the list or one page, with a link back.
-  shell.side.classList.toggle('max-lg:hidden', Boolean(page));
-  shell.main.classList.toggle('max-lg:hidden', !page);
-  markCurrent();
+  shell.menu(false);
+  shell.title.textContent = { new: 'New patient', staff: 'Staff', p: 'Patient', edit: 'Edit patient', merge: 'Merge records' }[page] || 'Patients';
+  for (const [k, a] of Object.entries(shell.nav)) {
+    if (k === (['new', 'staff'].includes(page) ? page : 'home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
   const show = (...kids) => {
     if (mine !== view || !shell) return;
-    shell.main.replaceChildren(h('div', { class: 'mx-auto max-w-4xl' },
-      page && h('a', { class: 'mb-3 inline-block py-2 font-bold text-brand underline lg:hidden', href: '#/' }, 'Back to patients'), ...kids));
+    shell.main.replaceChildren(h('div', { class: page ? 'mx-auto max-w-4xl' : 'mx-auto max-w-[100rem]' },
+      page && h('a', { class: 'mb-3 inline-block py-1 text-soft underline hover:text-ink', href: '#/' }, 'Back to patients'), ...kids));
   };
   try {
     if (page === 'new') show(patientForm(null));
@@ -205,9 +293,9 @@ async function route() {
     else if (page === 'p' && a) { show(h('p', {}, 'Loading…')); show(await patientPage(a, () => mine === view)); }
     else if (page === 'edit' && a) { const p = await active(a); if (p) show(patientForm(p)); }
     else if (page === 'merge' && a) { show(h('p', {}, 'Loading…')); show(await mergePage(a, b)); }
-    else show(h('div', { class: 'grid min-h-[50vh] place-items-center text-center' }, h('p', { class: 'text-lg text-soft' }, 'Choose a patient to see their files.')));
+    else { show(homePage()); loadList(); loadOverview(); }
   } catch (e) { show(failBox(e, route)); }
-  if (mine === view && page) { shell?.main.scrollTo(0, 0); if (matchMedia('(max-width: 1023px)').matches) scrollTo(0, 0); }
+  if (mine === view) shell?.main.scrollTo(0, 0);
 }
 
 // Loads a patient, following a merged record to the one that was kept.
@@ -247,9 +335,9 @@ function patientForm(p) {
       }
       const exact = found.some((f) => f.exact);
       matches.replaceChildren(h('section', { class: 'notice mt-5' },
-        h('h2', { class: 'text-lg font-bold' }, exact ? 'This patient may already have a record' : 'Similar names already recorded'),
+        h('h2', { class: 'text-base font-semibold' }, exact ? 'This patient may already have a record' : 'Similar names already recorded'),
         h('ul', { class: 'mt-2 divide-y divide-[#dcc98c]' }, found.map((f) => h('li', { class: 'flex flex-wrap items-center gap-3 py-3' },
-          patientRow(f, f.exact && h('span', { class: 'block text-sm font-bold' }, 'Same name' + (f.birth_date && v.birth_date ? ' and birth date' : ''))),
+          patientRow(f, f.exact && h('span', { class: 'block text-sm font-medium' }, 'Same name' + (f.birth_date && v.birth_date ? ' and birth date' : ''))),
           h('a', { class: 'btn', href: `#/p/${f.id}` }, 'Open this record'))))));
     } catch (e) {
       if (mine === checkRun) matches.replaceChildren(h('p', { class: 'bad mt-5' }, 'Could not check for existing names. ' + message(e)));
@@ -277,10 +365,10 @@ function patientForm(p) {
 
   input.sex = h('select', { class: 'field', id: 'sex' },
     [['', 'Not recorded'], ['Female', 'Female'], ['Male', 'Male']].map(([v, t]) => h('option', { value: v, selected: (p?.sex ?? '') === v }, t)));
-  const form = h('form', { class: 'rounded-lg bg-white p-5 sm:p-8',
+  const form = h('form', { class: 'card p-5 sm:p-6',
     oninput: () => { dirty = true; err.replaceChildren(); },
     onsubmit: (e) => { e.preventDefault(); busy(save, 'Saving…', () => submit(false)); } },
-    h('h1', { class: 'text-2xl font-bold' }, p ? `Edit ${fullName(p)}` : 'New patient'),
+    h('h1', { class: 'text-xl font-semibold tracking-tight' }, p ? `Edit ${fullName(p)}` : 'New patient'),
     h('div', { class: 'mt-5 grid gap-4 sm:grid-cols-2' },
       field('last_name', 'Last name', { required: true }), field('first_name', 'First name', { required: true }),
       field('middle_name', 'Middle name'), field('suffix', 'Suffix, such as Jr.', { maxlength: 20 }),
@@ -311,29 +399,28 @@ async function patientPage(id, current) {
     ? h('ul', { class: 'mt-4' }, list.map((f) => fileRow(f, refresh)))
     : h('p', { class: 'mt-4 text-soft' }, 'No files yet. Add an ID, scan or picture above.'));
   const drawHistory = (list) => historyBox.replaceChildren(h('ul', { class: 'mt-3 space-y-2' }, list.map((x) =>
-    h('li', {}, historyText(x), h('span', { class: 'block text-sm text-soft' }, `${x.staff_name}, ${when(x.at)}`)))));
+    h('li', {}, historyText(x), h('span', { class: 'block text-soft' }, `${x.staff_name}, ${when(x.at)}`)))));
   drawFiles(files); drawHistory(past);
   const exact = similar.filter((s) => s.exact);
-  const detail = (label, v) => h('div', {}, h('dt', { class: 'text-sm text-soft' }, label), h('dd', { class: 'break-words' }, v || 'Not recorded'));
+  const detail = (label, v) => h('div', {}, h('dt', { class: 'text-soft' }, label), h('dd', { class: 'break-words' }, v || 'Not recorded'));
 
   return h('article', {},
-    h('div', { class: 'inline-flex items-center gap-3 rounded-t-lg bg-white px-5 pt-3' },
-      tabs(p.patient_no, true), h('span', { class: 'text-lg font-bold' }, patientNo(p.patient_no))),
-    h('div', { class: 'rounded-b-lg rounded-tr-lg bg-white p-5 sm:p-8' },
-      h('div', { class: 'flex flex-wrap items-start justify-between gap-4' },
-        h('h1', { class: 'min-w-0 break-words text-3xl font-bold' }, fullName(p)),
+    h('div', { class: 'card p-5 sm:p-6' },
+      h('div', { class: 'flex flex-wrap items-center justify-between gap-4' },
+        h('div', { class: 'flex min-w-0 items-center gap-4' }, avatar(fullName(p), 'size-12 text-base'), h('div', { class: 'min-w-0' },
+          h('h1', { class: 'break-words text-2xl font-semibold tracking-tight' }, fullName(p)), h('p', { class: 'text-soft' }, patientNo(p.patient_no)))),
         h('div', { class: 'flex flex-wrap gap-3' }, h('a', { class: 'btn', href: `#/edit/${id}` }, 'Edit'),
           h('a', { class: 'btn', href: `#/merge/${id}` }, 'Merge'),
           driveOn && h('button', { class: 'btn', type: 'button', onclick: () => driveBox(p, refresh) }, 'Save to Google Drive') || '')),
       h('dl', { class: 'mt-5 grid gap-4 sm:grid-cols-3' }, detail('Birth date', p.birth_date && birth(p.birth_date)),
         detail('Sex', p.sex), detail('Phone', p.phone), h('div', { class: 'sm:col-span-3' }, detail('Address', p.address))),
       exact.length > 0 && h('section', { class: 'notice mt-6' },
-        h('h2', { class: 'font-bold' }, 'Possible double record'),
+        h('h2', { class: 'font-medium' }, 'Possible double record'),
         exact.map((s) => h('div', { class: 'mt-3 flex flex-wrap items-center gap-3' }, patientRow(s),
           h('a', { class: 'btn', href: `#/merge/${id}/${s.id}` }, 'Compare and merge')))),
-      h('section', { class: 'mt-8' }, h('h2', { class: 'text-xl font-bold' }, 'Files'), uploader(id, refresh), filesBox),
+      h('section', { class: 'mt-8' }, h('h2', { class: 'text-base font-semibold' }, 'Files'), uploader(id, refresh), filesBox),
       h('details', { class: 'mt-8 border-t border-line pt-4' },
-        h('summary', { class: 'cursor-pointer py-2 text-xl font-bold' }, 'History'), historyBox)));
+        h('summary', { class: 'cursor-pointer py-2 text-base font-semibold' }, 'History'), historyBox)));
 }
 
 function historyText(x) {
@@ -371,12 +458,12 @@ function uploader(id, refresh) {
     pick.value = ''; working = false; btn.disabled = false;
   }
   pick.addEventListener('change', () => send([...pick.files]));
-  const box = h('div', { class: 'mt-3 rounded-md border-2 border-dashed border-line p-4 sm:p-5' },
+  const box = h('div', { class: 'mt-3 rounded-md border border-dashed border-[#b5b5b5] bg-desk p-4 sm:p-5' },
     h('div', { class: 'flex flex-wrap items-end gap-3' },
       h('div', { class: 'w-full sm:w-auto' }, h('label', { class: 'label', for: 'cat' }, 'Type of file'), cat), btn, pick,
-      h('p', { class: 'text-sm text-soft' }, 'Or drop files here. PDF or pictures, up to 25 MB each.')), status);
-  box.addEventListener('dragover', (e) => { e.preventDefault(); box.classList.add('border-brand', 'bg-desk'); });
-  const off = () => box.classList.remove('border-brand', 'bg-desk');
+      h('p', { class: 'text-soft' }, 'Or drop files here. PDF or pictures, up to 25 MB each.')), status);
+  box.addEventListener('dragover', (e) => { e.preventDefault(); box.classList.add('border-ink', 'bg-hover'); });
+  const off = () => box.classList.remove('border-ink', 'bg-hover');
   box.addEventListener('dragleave', off);
   box.addEventListener('drop', (e) => { e.preventDefault(); off(); send([...e.dataTransfer.files]); });
   return box;
@@ -397,8 +484,8 @@ function fileRow(f, refresh) {
   const down = h('button', { class: 'btn', type: 'button', 'aria-label': `Download ${f.file_name}`,
     onclick: () => attempt(down, 'Getting…', async () => save(await api.fetchFile(f), f.file_name)) }, 'Download');
   return h('li', { class: 'flex flex-wrap items-center gap-3 border-t border-line py-3' },
-    h('div', { class: 'min-w-52 grow basis-0' }, h('p', { class: 'break-all font-bold' }, f.file_name),
-      h('p', { class: 'text-sm text-soft' }, `${f.category}, ${size(f.size_bytes)}, added by ${f.uploaded_by} on ${when(f.uploaded_at)}`)),
+    h('div', { class: 'min-w-48 grow basis-0' }, h('p', { class: 'break-all font-medium' }, f.file_name),
+      h('p', { class: 'text-soft' }, `${f.category}, ${size(f.size_bytes)}, added by ${f.uploaded_by} on ${when(f.uploaded_at)}`)),
     h('div', { class: 'flex flex-wrap gap-2' }, view, down,
       h('button', { class: 'btn text-danger', type: 'button', 'aria-label': `Delete ${f.file_name}`, onclick: () =>
         confirmBox('Delete this file?', `${f.file_name} will be removed permanently. This cannot be undone.`, 'Delete file', async () => {
@@ -420,7 +507,7 @@ async function preview(f) {
   }
   const d = dialog(f.file_name, h('div', { class: 'flex h-[92dvh] flex-col' },
     h('div', { class: 'flex flex-wrap items-center justify-between gap-3 p-3' },
-      h('h2', { class: 'min-w-0 break-all font-bold' }, f.file_name),
+      h('h2', { class: 'min-w-0 break-all font-medium' }, f.file_name),
       h('div', { class: 'flex gap-2' },
         h('button', { class: 'btn', type: 'button', onclick: () => save(blob, f.file_name) }, 'Download'),
         h('button', { class: 'btn btn-main', type: 'button', autofocus: true, onclick: () => d.close() }, 'Close'))), body),
@@ -431,12 +518,16 @@ async function preview(f) {
 /* ---------- Staff (admins only) ---------- */
 
 function countWaiting(people) {
-  const n = people.filter((s) => s.status === 'pending').length;
-  if (shell?.staffLink) shell.staffLink.textContent = n ? `Staff (${n} waiting)` : 'Staff';
+  const n = people.filter((s) => s.status === 'pending').length, link = shell?.nav.staff;
+  if (link) {
+    link.badge.textContent = n; link.badge.hidden = !n;
+    link.setAttribute('aria-label', n ? `Staff (${n} waiting)` : 'Staff');
+  }
+  return n;
 }
 
 async function staffPage() {
-  const box = h('div', { class: 'rounded-lg bg-white p-5 sm:p-8' });
+  const box = h('div', { class: 'card p-5 sm:p-6' });
   const draw = (people) => {
     countWaiting(people);
     const act = (s, action, label, cls = '') => {
@@ -451,19 +542,19 @@ async function staffPage() {
     const group = (title, status, empty, buttons) => {
       const rows = people.filter((s) => s.status === status);
       if (!rows.length && !empty) return '';
-      return h('section', { class: 'mt-7' }, h('h2', { class: 'text-xl font-bold' }, title),
+      return h('section', { class: 'mt-7' }, h('h2', { class: 'text-base font-semibold' }, title),
         rows.length ? h('ul', { class: 'mt-3' }, rows.map((s) => h('li', { class: 'flex flex-wrap items-center gap-3 border-t border-line py-3' },
-          h('div', { class: 'min-w-52 grow basis-0' },
-            h('p', { class: 'break-words font-bold' }, s.full_name + (s.uid === mine ? ' (you)' : '')),
+          h('div', { class: 'min-w-48 grow basis-0' },
+            h('p', { class: 'break-words font-medium' }, s.full_name + (s.uid === mine ? ' (you)' : '')),
             h('p', { class: 'break-all text-soft' }, s.email),
-            s.role === 'admin' && s.status === 'active' && h('p', { class: 'text-sm font-bold' }, 'Admin'),
-            s.status === 'pending' && !s.email_verified && h('p', { class: 'mt-1 inline-block rounded bg-warn px-2 text-sm font-bold' }, 'Email not confirmed yet'),
-            h('p', { class: 'text-sm text-soft' }, s.status === 'pending' ? `Asked on ${when(s.created_at)}`
+            s.role === 'admin' && s.status === 'active' && h('p', { class: 'text-sm font-medium' }, 'Admin'),
+            s.status === 'pending' && !s.email_verified && h('p', { class: 'mt-1 inline-block rounded bg-warn px-2 text-sm font-medium' }, 'Email not confirmed yet'),
+            h('p', { class: 'text-soft' }, s.status === 'pending' ? `Asked on ${when(s.created_at)}`
               : s.decided_at && (s.decided_by === 'First login' ? `First login, ${when(s.decided_at)}` : `Changed by ${s.decided_by} on ${when(s.decided_at)}`))),
           s.uid !== mine && h('div', { class: 'flex flex-wrap gap-2' }, buttons(s))))) : h('p', { class: 'mt-2 text-soft' }, empty));
     };
     const remove = (s, label) => ask(s, 'remove', label, `${label}?`, `${s.full_name} (${s.email}) will not be able to open patient records. You can approve them again later.`);
-    box.replaceChildren(h('h1', { class: 'text-2xl font-bold' }, 'Staff'),
+    box.replaceChildren(h('h1', { class: 'text-xl font-semibold tracking-tight' }, 'Staff'),
       h('p', { class: 'mt-2' }, 'Approve only people you know. Approved staff can see every patient record.'),
       group('Waiting for approval', 'pending', 'No one is waiting.', (s) => [
         s.email_verified ? act(s, 'approve', 'Approve', 'btn-main')
@@ -517,7 +608,7 @@ function driveBox(patient, after) {
   const title = patient ? 'Save to Google Drive' : 'Back up all to Google Drive';
   const fail = (e) => { err.textContent = message(e); err.hidden = false; status.textContent = ''; };
   const d = dialog(title, h('div', { class: 'p-6' },
-    h('h2', { class: 'text-xl font-bold' }, title),
+    h('h2', { class: 'text-base font-semibold' }, title),
     h('p', { class: 'mt-2 break-words' }, patient ? `The details and files of ${fullName(patient)} will be copied to ${driveEmail}.`
       : `The details and files of every patient will be copied to ${driveEmail}. Keep this page open until it finishes.`),
     h('p', { class: 'mt-2 text-soft' }, 'Files already saved there are skipped. Deleting a file here does not delete its copy in Google Drive.'),
@@ -578,24 +669,24 @@ async function mergePage(a, b) {
   const btn = h('button', { class: 'btn btn-main', disabled: true }, 'Merge records');
   const note = h('p', { class: 'mt-5' }, 'Choose the record to keep.');
   let keep = null;
-  const card = ({ p: x, n }, other) => h('label', { class: 'block cursor-pointer rounded-lg border-2 border-line p-5 has-checked:border-brand has-checked:bg-desk' },
+  const card = ({ p: x, n }, other) => h('label', { class: 'block cursor-pointer rounded-lg border border-line p-5 has-checked:border-ink has-checked:bg-desk has-checked:ring-1 has-checked:ring-ink' },
     h('span', { class: 'flex items-center gap-3' },
-      h('input', { type: 'radio', name: 'keep', value: x.id, class: 'size-5 accent-brand', onchange: () => {
+      h('input', { type: 'radio', name: 'keep', value: x.id, class: 'size-5 accent-ink', onchange: () => {
         keep = x; btn.disabled = false;
         note.textContent = `${patientNo(x.patient_no)} stays. Files from ${patientNo(other.p.patient_no)} (${other.n}) move to it, its empty details are filled in, and ${patientNo(other.p.patient_no)} is closed.`;
-      } }), tabs(x.patient_no), h('span', { class: 'font-bold' }, `Keep ${patientNo(x.patient_no)}`)),
-    h('span', { class: 'mt-3 block break-words text-xl font-bold' }, fullName(x)),
+      } }), h('span', { class: 'font-medium' }, `Keep ${patientNo(x.patient_no)}`)),
+    h('span', { class: 'mt-3 block break-words text-base font-semibold' }, fullName(x)),
     rows.map(([label, get]) => h('span', { class: 'mt-2 block break-words' },
-      h('span', { class: 'block text-sm text-soft' }, label),
-      h('span', { class: get(p) !== get(q) && get(p) && get(q) ? 'bg-warn px-1 font-bold' : '' }, get(x) || 'Not recorded'))),
-    h('span', { class: 'mt-3 block font-bold' }, `${n} ${n === 1 ? 'file' : 'files'}`));
-  return h('form', { class: 'rounded-lg bg-white p-5 sm:p-8', onsubmit: (e) => {
+      h('span', { class: 'block text-soft' }, label),
+      h('span', { class: get(p) !== get(q) && get(p) && get(q) ? 'bg-warn px-1 font-medium' : '' }, get(x) || 'Not recorded'))),
+    h('span', { class: 'mt-3 block font-medium' }, `${n} ${n === 1 ? 'file' : 'files'}`));
+  return h('form', { class: 'card p-5 sm:p-6', onsubmit: (e) => {
     e.preventDefault();
     const gone = keep === p ? q : p;
     confirmBox('Merge these records?', `${patientNo(gone.patient_no)} (${fullName(gone)}) will be closed and its files moved to ${patientNo(keep.patient_no)} (${fullName(keep)}). There is no undo button for this.`,
       'Merge records', async () => { await api.merge(keep.id, gone.id); toast('Records merged'); loadList(); go(`#/p/${keep.id}`); });
   } },
-    h('h1', { class: 'text-2xl font-bold' }, 'Compare and merge'),
+    h('h1', { class: 'text-xl font-semibold tracking-tight' }, 'Compare and merge'),
     h('p', { class: 'mt-2' }, 'Merge only if both records are the same person. Details that differ are highlighted.'),
     h('fieldset', { class: 'mt-5 grid gap-4 sm:grid-cols-2' }, h('legend', { class: 'sr-only' }, 'Record to keep'), card(recs[0], recs[1]), card(recs[1], recs[0])),
     note, h('div', { class: 'mt-5 flex gap-3' }, btn, h('a', { class: 'btn', href: `#/p/${a}` }, 'Cancel')));
@@ -617,8 +708,8 @@ async function mergePicker(p) {
     catch (e) { if (mine === n) out.replaceChildren(h('li', {}, failBox(e))); }
   }));
   start();
-  return h('section', { class: 'rounded-lg bg-white p-5 sm:p-8' },
-    h('h1', { class: 'text-2xl font-bold' }, `Merge ${fullName(p)}`),
+  return h('section', { class: 'card p-5 sm:p-6' },
+    h('h1', { class: 'text-xl font-semibold tracking-tight' }, `Merge ${fullName(p)}`),
     h('p', { class: 'mt-2' }, `Find the other record that belongs to the same person as ${patientNo(p.patient_no)}.`),
     h('label', { class: 'label mt-5', for: 'other' }, 'Name, number or phone'), box, out,
     h('a', { class: 'btn mt-4', href: `#/p/${p.id}` }, 'Cancel'));
@@ -646,7 +737,7 @@ async function enter(user, name) {
 if (window.top !== window.self) {
   root.textContent = 'Open LgmcDataPatient in its own browser tab.'; // not inside another website
 } else if (!api.configured) {
-  frame(h('h1', { class: 'text-2xl font-bold' }, 'Not connected yet'),
+  frame(h('h1', { class: 'text-xl font-semibold tracking-tight' }, 'Not connected yet'),
     h('p', { class: 'mt-3' }, 'Add your Supabase and Firebase details to js/config.js. The README lists each step.'));
 } else {
   for (const t of ['pointerdown', 'keydown', 'scroll']) window.addEventListener(t, () => { lastActive = Date.now(); }, { capture: true, passive: true });

@@ -22,17 +22,35 @@ export function birth(d) {
 export const when = (t) => new Date(t).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 export const size = (b) => (b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB');
 
-// Paper chart rooms colour-code the last digits of the chart number so a misfiled folder stands out.
-const DIGIT = ['#c23b30', '#7a7f85', '#2a63b8', '#d06a12', '#7a4bb0', '#16323c', '#c59a00', '#8a5a34', '#c2438a', '#2c8048'];
-export function tabs(n, big) {
-  const box = big ? 'h-9 w-8 text-xl' : 'h-6 w-6 text-sm';
-  return h('span', { class: 'flex shrink-0 overflow-hidden rounded-sm', 'aria-hidden': 'true' },
-    String(n).padStart(2, '0').slice(-2).split('').map((d) =>
-      h('span', { class: `${box} grid place-items-center font-bold text-white`, style: `background:${DIGIT[d]}` }, d)));
+const ICON = {
+  people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.3M18 14.5c2.2.8 3.5 2.8 3.5 5.5',
+  add: 'M12 5v14M5 12h14',
+  shield: 'M12 3l7.5 3v5.5c0 4.5-3 8-7.5 9.5-4.5-1.5-7.5-5-7.5-9.500V6ZM8.8 12l2.2 2.2 4.2-4.4',
+  cloud: 'M7 18.500a4.5 4.5 0 0 1-.500-9 6 6 0 0 1 11.5 1.5 3.8 3.8 0 0 1-.500 7.500M12 20v-7.500M9.5 15l2.5-2.5 2.5 2.5',
+  search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.5 15.5 20 20',
+  grid: 'M4.5 4.500h6v6h-6ZM13.5 4.500h6v6h-6ZM4.5 13.500h6v6h-6ZM13.5 13.500h6v6h-6Z',
+  list: 'M8.5 6.500h11M8.5 12h11M8.5 17.500h11M4.5 6.500h.01M4.5 12h.01M4.5 17.500h.01',
+  menu: 'M4 7h16M4 12h16M4 17h16',
+  file: 'M6 3.500h8l4.5 4.500v12.500H6ZM14 3.500V8h4.5',
+  calendar: 'M4.5 6h15v14h-15ZM4.5 10.500h15M8.5 3.500V8M15.5 3.500V8',
+  bell: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.5 1.500h-15ZM10 20.500h4',
+  out: 'M10 4.500H5v15h5M14.5 8l4 4-4 4M18.5 12H9.5',
+};
+export function icon(name, cls = 'size-4') {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path');
+  const set = (el, o) => Object.entries(o).forEach(([k, v]) => el.setAttribute(k, v));
+  set(svg, { viewBox: '0 0 24 24', class: `${cls} shrink-0`, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7,
+    'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+  path.setAttribute('d', ICON[name]); svg.append(path);
+  return svg;
 }
+export const avatar = (name, cls = 'size-9 text-xs') => h('span', { 'aria-hidden': 'true',
+  class: `${cls} grid shrink-0 place-items-center rounded-full border border-line bg-desk font-medium text-soft` },
+name.split(/[\s,]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join(''));
 
 export function toast(text) {
-  const t = h('div', { class: 'rounded-md bg-ink px-5 py-3 font-bold text-white shadow-lg' }, text);
+  const t = h('div', { class: 'rounded-lg bg-ink px-4 py-2.5 font-medium text-white shadow-lg' }, text);
   document.getElementById('toast').replaceChildren(t);
   setTimeout(() => t.remove(), 4500);
 }
@@ -69,7 +87,7 @@ export function confirmBox(title, text, action, fn) {
   const err = h('p', { class: 'bad mt-4', role: 'alert', hidden: true });
   const go = h('button', { class: 'btn btn-danger', type: 'button' }, action);
   const d = dialog(title, h('div', { class: 'p-6' },
-    h('h2', { class: 'text-xl font-bold' }, title), h('p', { class: 'mt-2' }, text), err,
+    h('h2', { class: 'text-base font-semibold' }, title), h('p', { class: 'mt-2' }, text), err,
     h('div', { class: 'mt-6 flex justify-end gap-3' },
       h('button', { class: 'btn', type: 'button', autofocus: true, onclick: () => d.close() }, 'Cancel'), go)));
   go.addEventListener('click', () => busy(go, 'Working…', async () => {

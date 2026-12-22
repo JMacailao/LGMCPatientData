@@ -58,6 +58,25 @@ export const createPatient = (p, allow) => rpc('create_patient', { p, allow_dupl
 export const updatePatient = (id, p) => rpc('update_patient', { p_id: id, p });
 export const merge = (keep, remove) => rpc('merge_patients', { p_keep: keep, p_remove: remove });
 
+const count = async (query) => {
+  const { count: n, error } = await query;
+  if (error) throw error;
+  return n;
+};
+export async function overview() {
+  const since = new Date(Date.now() - 30 * 86400000).toISOString();
+  const head = { count: 'exact', head: true };
+  const [patients, files, newPatients, newFiles, recent] = await Promise.all([
+    count(db.from('patients').select('id', head).is('merged_into', null)),
+    count(db.from('patient_files').select('id', head)),
+    count(db.from('patients').select('id', head).is('merged_into', null).gte('created_at', since)),
+    count(db.from('patient_files').select('id', head).gte('uploaded_at', since)),
+    run(db.from('history').select('at,staff_name,action,detail,patient_id,patients(patient_no,first_name,middle_name,last_name,suffix)')
+      .order('id', { ascending: false }).limit(6)),
+  ]);
+  return { patients, files, newPatients, newFiles, recent };
+}
+
 export const logDriveCopy = (id, files, account) =>
   rpc('log_drive_copy', { p_id: id, p_files: files, p_account: account });
 export async function allPatients() {

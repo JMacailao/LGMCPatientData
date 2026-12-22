@@ -1,35 +1,36 @@
 @import "tailwindcss" source(none);
 @source "../public/index.html";
 @source "../public/js";
-@font-face { font-family: "Atkinson"; font-weight: 400; font-display: swap; src: url("fonts/atkinson-hyperlegible-latin-ext-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "Atkinson"; font-weight: 700; font-display: swap; src: url("fonts/atkinson-hyperlegible-latin-ext-700-normal.woff2") format("woff2"); }
-@font-face { font-family: "Atkinson"; font-weight: 400; font-display: swap; src: url("fonts/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
-@font-face { font-family: "Atkinson"; font-weight: 700; font-display: swap; src: url("fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+@font-face { font-family: "Geist"; font-weight: 100 900; font-display: swap; src: url("fonts/geist-latin-ext-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Geist"; font-weight: 100 900; font-display: swap; src: url("fonts/geist-latin-wght-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
 @theme {
-  --font-sans: "Atkinson", system-ui, sans-serif;
-  --color-ink: #16323c;
-  --color-soft: #4d656e;
-  --color-line: #c9d6d8;
-  --color-desk: #e6eeee;
-  --color-brand: #0b5c70;
-  --color-brand-deep: #084454;
-  --color-danger: #ad2418;
-  --color-warn: #fff1c7;
+  --font-sans: "Geist", system-ui, sans-serif;
+  --color-ink: #171717;
+  --color-soft: #616161;
+  --color-line: #e6e6e6;
+  --color-desk: #fafafa;
+  --color-hover: #ededed;
+  --color-link: #0060d0;
+  --color-danger: #c01f1a;
+  --color-warn: #fff6dc;
 }
 @layer base {
-  body { @apply bg-desk text-ink font-sans; }
+  body { @apply bg-desk text-ink font-sans text-sm; }
   button:not(:disabled) { cursor: pointer; }
-  :focus-visible { outline: 3px solid var(--color-brand); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--color-link); outline-offset: 2px; }
 }
 @layer components {
-  .btn { @apply inline-flex min-h-11 items-center justify-center rounded-md border border-line bg-white px-4 font-bold text-brand-deep hover:border-brand disabled:opacity-55; }
-  .btn-main { @apply border-brand bg-brand text-white hover:bg-brand-deep; }
-  .btn-danger { @apply border-danger bg-danger text-white hover:border-danger hover:brightness-90; }
-  .field { @apply block w-full min-h-11 rounded-md border border-[#7d949b] bg-white px-3 py-2; }
-  .label { @apply mb-1 block font-bold; }
-  .notice { @apply rounded-md bg-warn p-4; }
-  .bad { @apply rounded-md bg-[#fbe3e0] p-3 text-[#7d170e]; }
-  dialog { @apply m-auto rounded-lg bg-white p-0 text-ink; }
-  dialog::backdrop { background: rgb(8 40 50 / .6); }
+  .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-line bg-white px-4 font-medium text-ink hover:bg-hover disabled:opacity-50; }
+  .btn-main { @apply border-ink bg-ink text-white hover:bg-[#383838]; }
+  .btn-danger { @apply border-danger bg-danger text-white hover:bg-[#9c1713]; }
+  .field { @apply block w-full min-h-10 rounded-md border border-[#8f8f8f] bg-white px-3 py-2 text-base sm:text-sm; }
+  .label { @apply mb-1.5 block font-medium; }
+  .card { @apply rounded-lg border border-line bg-white shadow-[0_1px_2px_rgb(0_0_0/.04)]; }
+  .notice { @apply rounded-lg border border-[#ecd9a0] bg-warn p-4; }
+  .bad { @apply rounded-md border border-[#f3c6c3] bg-[#fff0ef] p-3 text-[#8f1512]; }
+  .nav { @apply flex min-h-9 w-full items-center gap-3 rounded-md px-2 text-left text-[#4a4a4a] hover:bg-hover aria-[current=page]:bg-hover aria-[current=page]:font-medium aria-[current=page]:text-ink; }
+  .key { @apply grid h-5 min-w-5 place-items-center rounded border border-line bg-white px-1 text-xs text-soft; }
+  dialog { @apply m-auto rounded-xl border border-line bg-white p-0 text-ink shadow-xl; }
+  dialog::backdrop { background: rgb(0 0 0 / .45); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

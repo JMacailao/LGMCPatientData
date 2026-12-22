@@ -27,7 +27,7 @@ do not include the stored files.
 
 ## Google Drive option (off by default)
 
-Adds **Save to Google Drive** on each patient and **Back up all to Google Drive** under the search box.
+Adds **Save to Google Drive** on each patient and **Back up all to Google Drive** in the left menu.
 Records only go to the one Google account you name. Use a clinic account, not a personal one, turn on
 2-step verification for it, and do not share the folder publicly.
 

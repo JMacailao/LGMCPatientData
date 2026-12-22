@@ -46,7 +46,7 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 
   const main = page.getByRole('main');
   const login = async (email, pass) => { await page.getByLabel('Email').fill(email); await page.getByLabel('Password').fill(pass); await btn('Log in').click(); };
   const add = async (last, first, birthDate, extra = {}) => {
-    await page.getByRole('link', { name: 'New patient' }).click();
+    await page.getByRole('link', { name: 'New patient' }).first().click();
     await page.getByLabel('Last name').fill(last); await page.getByLabel('First name').fill(first);
     if (birthDate) await page.getByLabel('Birth date').fill(birthDate);
     for (const [k, v] of Object.entries(extra)) await page.getByLabel(k).fill(v);
@@ -62,7 +62,7 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 
       await page.getByLabel('Email').fill(email); await page.getByLabel('Password').fill('test-pass'); await btn('Create account').click(); };
     await signUp('Copy', 'ana@test.local'); await see('This email already has an account.'); await btn('Back to login').click();
     await signUp('Ben Cruz', 'new@test.local'); await see('Waiting for approval'); await see('Confirm your email'); await shot('waiting');
-    await btn('Check again').click(); await see('Waiting for approval'); assert.equal(await page.getByText('Find a patient').count(), 0);
+    await btn('Check again').click(); await see('Waiting for approval'); assert.equal(await page.getByLabel('Search patients').count(), 0);
     await btn('Log out').click(); ok('new account waits and sees no data');
     await login('ana@test.local', 'test-pass'); await page.getByRole('link', { name: 'Staff (1 waiting)' }).click();
     await see('Email not confirmed yet'); await shot('staff');
@@ -120,7 +120,7 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 
     await page.getByLabel(new RegExp('Keep ' + kept)).check(); await see(new RegExp(kept + ' stays')); await shot('merge');
     await btn('Merge records').click(); await page.locator('dialog').getByRole('button', { name: 'Merge records' }).click();
     await see('Records merged'); await main.getByText('cbc.pdf', { exact: true }).waitFor(); await main.getByText('Purok 4, Mabini Street').waitFor();
-    await page.waitForFunction(() => document.querySelectorAll('aside a.row').length === 2); ok('merge moves files and leaves one record');
+    ok('merge moves files and leaves one record');
     await page.getByText('History', { exact: true }).click(); await see(new RegExp('Merged LP-\\d+ into ' + kept)); ok('history records the merge');
     await see(/Copied to Google Drive \(clinic@test\.local\), 1 file/); ok('history records the Drive copy');
     const before = uploads;
@@ -131,11 +131,19 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 
 
     await page.getByRole('link', { name: 'Edit', exact: true }).click(); await page.getByLabel('Phone').fill('0918 000 2222');
     await btn('Save changes').click(); await main.getByText('0918 000 2222').waitFor(); ok('edit saved');
-    await page.getByLabel('Find a patient').fill('dela cruz'); await page.waitForFunction(() => document.querySelectorAll('aside a.row').length === 1); ok('search');
-    await page.getByLabel('Find a patient').fill('nobody here'); await see(/No patient matches/);
+    await page.keyboard.press('f'); const find = page.getByLabel('Search patients'); await find.waitFor();
+    const cards = (n) => page.waitForFunction((k) => document.querySelectorAll('a.row').length === k, n);
+    await cards(2); await see('Recent activity'); await see('New files, last 30 days'); await page.waitForFunction(() => document.activeElement.id === 'search');
+    await shot('home'); ok('home page lists patients, F jumps to search');
+    await page.getByLabel('Show as list').click(); await page.locator('ul.divide-y a.row').first().waitFor(); await shot('list'); await page.getByLabel('Show as cards').click(); ok('list and card layouts');
+    await find.fill('dela cruz'); await cards(1); ok('search');
+    await find.fill('nobody here'); await see(/No patient matches/); await find.fill(''); await cards(2);
 
-    await page.setViewportSize({ width: 390, height: 844 }); await page.getByLabel('Phone').count();
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await shot('phone'); ok('fits a phone screen');
+    await page.setViewportSize({ width: 390, height: 844 }); await shot('phone-home');
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('main').scrollWidth <= document.querySelector('main').clientWidth);
+    assert.ok(await fits()); await page.locator('a.row', { hasText: kept }).click(); await main.getByText('0918 000 2222').waitFor();
+    assert.ok(await fits()); await shot('phone'); ok('fits a phone screen');
+    await btn('Menu').click(); await shot('phone-menu');
     await btn('Log out').click(); await page.getByLabel('Password').waitFor();
     assert.ok(!(await page.locator('body').innerText()).includes('Santos')); ok('logout clears patient data');
     assert.deepEqual(errors, []); ok('no browser errors');
