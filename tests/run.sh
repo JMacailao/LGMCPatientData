@@ -12,7 +12,7 @@ trap cleanup EXIT
 "${AS[@]}" "$PGBIN/initdb" -D "$T/db" -U postgres -A trust -E UTF8 --locale=C.UTF-8 --no-sync >/dev/null
 "${AS[@]}" "$PGBIN/pg_ctl" -w -D "$T/db" -l "$T/pg.log" -o "-p 4300 -k $T -c listen_addresses=127.0.0.1 -c fsync=off" start >/dev/null
 export PGHOST=127.0.0.1 PGPORT=4300 PGUSER=postgres PGDATABASE=postgres
-psql -qX -v ON_ERROR_STOP=1 -f tests/stubs.sql -f supabase/1-create-tables.sql -f <(sed 's/YOUR-FIREBASE-PROJECT-ID/demo/' supabase/2-admin-approval.sql) -f supabase/3-google-drive.sql
+psql -qX -v ON_ERROR_STOP=1 -f tests/stubs.sql -f supabase/1-create-tables.sql -f <(sed 's/lgmcpatientfiles/demo/' supabase/2-admin-approval.sql) -f supabase/3-google-drive.sql
 psql -qX -c 'create database rules template postgres'
 PGRST_DB_URI="postgres://authenticator@127.0.0.1:4300/postgres" PGRST_DB_SCHEMAS=public,storage PGRST_DB_ANON_ROLE=anon \
   PGRST_JWT_SECRET=local-test-secret-local-test-secret PGRST_JWT_AUD=demo PGRST_SERVER_PORT=4301 PGRST_LOG_LEVEL=error "$POSTGREST" >"$T/rest.log" 2>&1 & PIDS+=($!)

@@ -11,7 +11,7 @@ Firebase handles login; Supabase holds the patient data and files.
 2. **Supabase:** create a new project, separate from any other system. In **SQL Editor**, run
    `supabase/1-create-tables.sql`.
 3. **Link them:** in Supabase, **Authentication > Sign In / Providers > Third-Party Auth**, add **Firebase** with your Firebase project ID.
-4. **Turn on admin approval:** put your Firebase project ID in `supabase/2-admin-approval.sql`, then run it in SQL Editor.
+4. **Turn on admin approval:** run `supabase/2-admin-approval.sql` in SQL Editor. It must contain your Firebase project ID (already filled in).
 5. **Website settings:** fill in `public/js/config.js` with the Supabase URL, the Supabase *publishable* key and the Firebase config.
    Never put a secret or `service_role` key there.
 6. **Publish:** `npx firebase-tools login`, then `npx firebase-tools deploy --only hosting --project YOUR-FIREBASE-PROJECT-ID`.

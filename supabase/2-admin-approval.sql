@@ -1,8 +1,8 @@
 -- STEP 2. The first person to log in becomes the admin; the admin approves everyone else on the website.
--- Replace YOUR-FIREBASE-PROJECT-ID below, then run this whole file in Supabase > SQL Editor,
+-- The Firebase project ID below is already filled in. Run this whole file in Supabase > SQL Editor,
 -- after 1-create-tables.sql. It is safe to run again.
 do $$
-declare project text := 'YOUR-FIREBASE-PROJECT-ID';
+declare project text := 'lgmcpatientfiles';
 begin
   if project like 'YOUR-%' then raise exception 'Put your Firebase project ID in this file first, then run it again'; end if;
   insert into private.app_config (firebase_project_id) values (project)
