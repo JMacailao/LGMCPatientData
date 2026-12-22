@@ -4,7 +4,8 @@
 **Users:** approved staff only. Patients never log in.
 
 ## Behaviour
-- Email/password login (Firebase). No sign-up screen. Staff are approved by Firebase user ID in the database.
+- Email/password login (Firebase). The first login becomes the admin. Others create an account
+  and wait until an admin approves them on the Staff page. Admins can add other admins but cannot change themselves.
 - Search by name, birth date, patient number or phone. New-patient form looks up similar names while typing;
   same name and birth date needs an explicit "create anyway".
 - Files: PDF and pictures, 25 MB each, labelled ID / Scan / Lab result / Other. Preview, download, delete.

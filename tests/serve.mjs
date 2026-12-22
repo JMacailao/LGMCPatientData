@@ -7,12 +7,13 @@ import { extname, join, normalize } from 'node:path';
 
 const PORT = +process.env.PORT || 4173, REST = process.env.REST_URL || 'http://127.0.0.1:4301';
 const SECRET = 'local-test-secret-local-test-secret';
-const USERS = { 'ana@test.local': 'uid-ana', 'new@test.local': 'uid-new' };
+const USERS = { 'ana@test.local': 'uid-ana' };
+const emailOf = (uid) => Object.keys(USERS).find((k) => USERS[k] === uid);
 const store = new Map();
 const b64 = (x) => Buffer.from(typeof x === 'string' ? x : JSON.stringify(x)).toString('base64url');
 function token(uid) {
   const now = Math.floor(Date.now() / 1000);
-  const body = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ iss: 'https://securetoken.google.com/demo', aud: 'demo', sub: uid, user_id: uid, iat: now, exp: now + 3600 });
+  const body = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ iss: 'https://securetoken.google.com/demo', aud: 'demo', sub: uid, user_id: uid, email: emailOf(uid), email_verified: false, iat: now, exp: now + 3600 });
   return body + '.' + crypto.createHmac('sha256', SECRET).update(body).digest('base64url');
 }
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -31,9 +32,20 @@ http.createServer(async (req, res) => {
       if (!uid || password !== 'test-pass') return json(400, { error: { code: 400, message: 'INVALID_LOGIN_CREDENTIALS' } });
       return json(200, { localId: uid, email, idToken: token(uid), refreshToken: uid, expiresIn: '3600' });
     }
+    if (p.endsWith('accounts:signUp')) {
+      const { email } = JSON.parse(body);
+      if (USERS[email]) return json(400, { error: { code: 400, message: 'EMAIL_EXISTS' } });
+      const uid = USERS[email] = 'uid-' + email.split('@')[0];
+      return json(200, { localId: uid, email, idToken: token(uid), refreshToken: uid, expiresIn: '3600' });
+    }
+    if (p.endsWith('accounts:sendOobCode')) return json(200, {});
+    if (p.endsWith('/token')) {
+      const uid = new URLSearchParams(body.toString()).get('refresh_token');
+      return json(200, { access_token: token(uid), id_token: token(uid), refresh_token: uid, user_id: uid, expires_in: '3600' });
+    }
     if (p.endsWith('accounts:lookup')) {
       const uid = JSON.parse(Buffer.from(JSON.parse(body).idToken.split('.')[1], 'base64url')).sub;
-      return json(200, { users: [{ localId: uid, email: Object.keys(USERS).find((k) => USERS[k] === uid), providerUserInfo: [] }] });
+      return json(200, { users: [{ localId: uid, email: emailOf(uid), providerUserInfo: [] }] });
     }
     if (p.startsWith('/rest/v1/')) {
       const h = { ...req.headers }; delete h.host; delete h.connection; delete h['content-length'];

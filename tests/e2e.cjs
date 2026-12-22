@@ -54,8 +54,26 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 
   try {
     await page.goto(URL_);
     await login('ana@test.local', 'wrong'); await see('Email or password is incorrect.'); await shot('login'); ok('wrong password refused');
-    await login('new@test.local', 'test-pass'); await see('Waiting for approval'); await see('uid-new');
-    await btn('Log out').click(); ok('login not on staff list sees no data');
+    await login('ana@test.local', 'test-pass'); await see('What is your name?');
+    await page.getByLabel('Full name').fill('Ana Reyes'); await btn('Continue').click();
+    await see('You are the administrator'); await see('No patients yet.'); ok('first login becomes admin');
+    await btn('Log out').click();
+    const signUp = async (name, email) => { await btn('Create an account').click(); await page.getByLabel('Full name').fill(name);
+      await page.getByLabel('Email').fill(email); await page.getByLabel('Password').fill('test-pass'); await btn('Create account').click(); };
+    await signUp('Copy', 'ana@test.local'); await see('This email already has an account.'); await btn('Back to login').click();
+    await signUp('Ben Cruz', 'new@test.local'); await see('Waiting for approval'); await see('Confirm your email'); await shot('waiting');
+    await btn('Check again').click(); await see('Waiting for approval'); assert.equal(await page.getByText('Find a patient').count(), 0);
+    await btn('Log out').click(); ok('new account waits and sees no data');
+    await login('ana@test.local', 'test-pass'); await page.getByRole('link', { name: 'Staff (1 waiting)' }).click();
+    await see('Email not confirmed yet'); await shot('staff');
+    await btn('Approve: Ben Cruz').click(); await page.locator('dialog').getByRole('button', { name: 'Approve' }).click();
+    await btn('Remove access: Ben Cruz').waitFor(); await btn('Log out').click(); ok('admin approves');
+    await login('new@test.local', 'test-pass'); await see('No patients yet.');
+    assert.equal(await page.getByRole('link', { name: /^Staff/ }).count(), 0); await btn('Log out').click(); ok('approved staff get in, without the Staff page');
+    await login('ana@test.local', 'test-pass'); await page.getByRole('link', { name: 'Staff', exact: true }).click();
+    await btn('Remove access: Ben Cruz').click(); await page.locator('dialog').getByRole('button', { name: 'Remove access' }).click();
+    await btn('Give access: Ben Cruz').waitFor(); await btn('Log out').click();
+    await login('new@test.local', 'test-pass'); await see('does not have access'); await btn('Log out').click(); ok('removed staff are kept out');
     await login('ana@test.local', 'test-pass'); await see('No patients yet.'); ok('staff login');
 
     await add('Santos', 'Maria', '1990-05-31', { Phone: '0917 555 0101' });

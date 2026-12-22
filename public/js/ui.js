@@ -40,6 +40,9 @@ export function toast(text) {
 export function message(e) {
   const code = e?.code || '';
   if (/invalid-credential|wrong-password|user-not-found|invalid-email/.test(code)) return 'Email or password is incorrect.';
+  if (/email-already-in-use/.test(code)) return 'This email already has an account. Log in instead.';
+  if (/weak-password|password-does-not-meet/.test(code)) return 'Choose a longer, harder to guess password.';
+  if (/operation-not-allowed|admin-restricted/.test(code)) return 'New accounts are turned off in Firebase. Contact the administrator.';
   if (/too-many-requests/.test(code)) return 'Too many tries. Wait a few minutes, then try again.';
   if (/user-disabled/.test(code)) return 'This login has been turned off. Contact the administrator.';
   if (code === 'P0002') return 'This record was changed or merged by someone else. Reload the page.';
