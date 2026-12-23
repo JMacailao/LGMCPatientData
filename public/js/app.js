@@ -175,17 +175,10 @@ const patientRow = (p, extra) => [
 
 /* ---------- Patients page ---------- */
 
-let layout = localStorage.getItem('layout') === 'list' ? 'list' : 'grid'; // a screen preference, no patient data
 function homePage() {
   const search = h('input', { class: 'field pl-9 pr-10', type: 'search', id: 'search', value: query, 'aria-label': 'Search patients',
     placeholder: 'Search name, number, phone or birth date like 1990-05-31', autocomplete: 'off' });
   search.addEventListener('input', debounce(() => { query = search.value.trim(); limit = PAGE; loadList(); }));
-  const pick = (name, label) => h('button', { class: 'grid size-8 place-items-center rounded aria-pressed:bg-hover', type: 'button', 'aria-label': label,
-    'aria-pressed': String(layout === name), onclick: (e) => {
-      layout = name; localStorage.setItem('layout', name);
-      for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
-      loadList();
-    } }, icon(name));
   shell.search = search;
   shell.list = h('div', { 'aria-live': 'polite' }, h('p', { class: 'text-soft' }, 'Loading…'));
   shell.numbers = h('div', { class: 'card overflow-hidden p-1.5' }, h('p', { class: 'p-2 text-soft' }, 'Loading…'));
@@ -196,7 +189,6 @@ function homePage() {
     h('div', { class: 'flex flex-wrap items-center gap-2 sm:flex-nowrap' },
       h('div', { class: 'relative w-full' }, h('span', { class: 'pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-soft' }, icon('search')), search,
         h('kbd', { class: 'key pointer-events-none absolute right-3 top-2.5 max-sm:hidden', 'aria-hidden': 'true' }, '/')),
-      h('div', { class: 'flex shrink-0 gap-0.5 rounded-md border border-line bg-white p-[3px]', role: 'group', 'aria-label': 'Layout' }, pick('grid', 'Show as cards'), pick('list', 'Show as list')),
       h('a', { class: 'btn btn-main shrink-0 max-sm:grow', href: '#/new' }, icon('add'), 'New patient')),
     h('div', { class: 'mt-6 grid items-start gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]' },
       h('section', { class: 'xl:order-2' }, heading('Patients'), shell.list),
@@ -229,13 +221,14 @@ async function loadOverview() {
 }
 
 const fileCount = (n) => `${n} ${n === 1 ? 'file' : 'files'}`;
-const patientCard = (p) => h('li', {}, h('a', { class: 'row card flex h-full flex-col p-4 hover:border-[#a8a8a8]', href: `#/p/${p.id}` },
-  h('span', { class: 'flex items-center gap-3' }, avatar(fullName(p)), h('span', { class: 'min-w-0' },
-    h('span', { class: 'block break-words font-medium' }, fullName(p)), h('span', { class: 'block text-soft' }, patientNo(p.patient_no)))),
-  h('span', { class: 'mt-4 flex items-center gap-2' }, icon('calendar', 'size-4 text-soft'), birth(p.birth_date)),
-  h('span', { class: 'mt-1 flex items-center gap-2 text-soft' }, icon('file'), fileCount(p.file_count))));
-const patientLine = (p) => h('li', {}, h('a', { class: 'row flex items-center gap-3 px-4 py-3 hover:bg-desk', href: `#/p/${p.id}` },
-  patientRow(p), h('span', { class: 'shrink-0 text-soft' }, fileCount(p.file_count))));
+const COLUMNS = 'sm:grid sm:grid-cols-[minmax(0,1fr)_7.5rem_6rem_4rem] sm:items-center sm:gap-4';
+const patientLine = (p) => h('li', {}, h('a', { class: `row block px-4 py-3 hover:bg-desk ${COLUMNS}`, href: `#/p/${p.id}` },
+  h('span', { class: 'flex min-w-0 items-center gap-3' }, avatar(fullName(p)), h('span', { class: 'min-w-0' },
+    h('span', { class: 'block break-words font-medium' }, fullName(p)), h('span', { class: 'block text-soft' }, patientNo(p.patient_no)),
+    h('span', { class: 'block text-soft sm:hidden' }, `${p.birth_date ? birth(p.birth_date) : 'No birth date'}, ${fileCount(p.file_count)}`))),
+  h('span', { class: 'max-sm:hidden' }, p.birth_date ? birth(p.birth_date) : h('span', { class: 'text-soft' }, 'Not recorded')),
+  h('span', { class: 'max-sm:hidden' }, p.sex || h('span', { class: 'text-soft' }, 'Not recorded')),
+  h('span', { class: 'text-right text-soft max-sm:hidden' }, fileCount(p.file_count))));
 
 let listRun = 0;
 async function loadList() {
@@ -252,9 +245,10 @@ async function loadList() {
         : 'No patients yet. Choose New patient to add the first one.'));
       return;
     }
-    list.replaceChildren(layout === 'grid'
-      ? h('ul', { class: 'grid gap-4 sm:grid-cols-2 2xl:grid-cols-3' }, shown.map(patientCard))
-      : h('ul', { class: 'card divide-y divide-line overflow-hidden' }, shown.map(patientLine)),
+    list.replaceChildren(h('div', { class: 'card overflow-hidden' },
+      h('div', { class: `border-b border-line bg-desk px-4 py-2 text-soft max-sm:hidden ${COLUMNS}`, 'aria-hidden': 'true' },
+        h('span', {}, 'Name'), h('span', {}, 'Birth date'), h('span', {}, 'Sex'), h('span', { class: 'text-right' }, 'Files')),
+      h('ul', { class: 'divide-y divide-line' }, shown.map(patientLine))),
     more ? h('button', { class: 'btn mt-4', type: 'button', onclick: () => { limit = Math.min(limit + PAGE, 199); loadList(); } }, 'Show more') : '',
     rows.length > limit && !more ? h('p', { class: 'mt-4 text-soft' }, 'Showing the first 199. Search to narrow the list.') : '');
   } catch (e) { if (mine === listRun) list.replaceChildren(failBox(e, loadList)); }

@@ -135,7 +135,7 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 
     const cards = (n) => page.waitForFunction((k) => document.querySelectorAll('a.row').length === k, n);
     await cards(2); await see('Recent activity'); await see('New files, last 30 days'); await page.waitForFunction(() => document.activeElement.id === 'search');
     await shot('home'); ok('home page lists patients, F jumps to search');
-    await page.getByLabel('Show as list').click(); await page.locator('ul.divide-y a.row').first().waitFor(); await shot('list'); await page.getByLabel('Show as cards').click(); ok('list and card layouts');
+    assert.match(await page.locator('a.row').first().innerText(), /Santos, Maria[\s\S]*LP-\d+[\s\S]*May 31, 1990[\s\S]*1 file/); ok('patients shown as a list');
     await find.fill('dela cruz'); await cards(1); ok('search');
     await find.fill('nobody here'); await see(/No patient matches/); await find.fill(''); await cards(2);
 
